@@ -243,6 +243,7 @@ async def _latest[T](
     load: Callable[[], tuple[T, datetime] | None],
     fetch: Callable[[], Awaitable[T]],
     max_age_s: float,
+    allowed: Callable[[], Awaitable[float]] | None = None,  # works out the age instead, inside what is shared
 ) -> tuple[T, bool, FireBoardError | None]:
     """``(value, fetched now, why it is old)``. The error comes out only when nothing at all is stored.
 
@@ -251,7 +252,8 @@ async def _latest[T](
 
     async def flight() -> tuple[T, bool, FireBoardError | None]:
         found = await _stored(load)
-        if found is not None and _young(found[1], source.client.now(), max_age_s):
+        age = max_age_s if allowed is None else await allowed()
+        if found is not None and _young(found[1], source.client.now(), age):
             return found[0], False, None
         try:
             return await fetch(), True, None
@@ -266,7 +268,11 @@ async def _latest[T](
 
 
 async def current(max_age_s: float = MAX_AGE_S) -> tuple[Snapshot, Freshness]:
-    """Every device: the stored list when it is young enough, else one call, else the stored list marked stale."""
+    """Every device: the stored list when it is young enough, else one call, else the stored list marked stale.
+
+    While ``track`` runs, a list is also young enough until ``track`` would fetch the next one, which takes 5
+    minutes when every device is quiet. A caller that asks for less than the default age gets what it asks for.
+    """
     with counting() as tally:
         before = tally.calls
         source = app.get_source()
@@ -278,7 +284,12 @@ async def current(max_age_s: float = MAX_AGE_S) -> tuple[Snapshot, Freshness]:
         async def fetch() -> Snapshot:
             return await source.snapshot("read", spend=spend_for(source))
 
-        snapshot, fetched, failure = await _latest(source, "devices", load, fetch, max_age_s)
+        async def allowed() -> float:
+            if max_age_s < MAX_AGE_S or not await tracking():
+                return max_age_s
+            return max(max_age_s, await _stored(source.store.tracker_every) or 0)
+
+        snapshot, fetched, failure = await _latest(source, "devices", load, fetch, max_age_s, allowed)
         freshness = await _freshness(source, snapshot, fetched, failure)
         return snapshot, replace(freshness, api_calls_used=tally.calls - before)
 

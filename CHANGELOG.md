@@ -13,6 +13,7 @@
 - The FireBoard cloud client: a fixed list of calls, each counted before it is sent. A token that FireBoard refused is not tried again until it changes.
 - `simulate`: a fake FireBoard cloud on this machine that plays scripted cooks, which the tests use too.
 - `fireboard_get_status` also reports the devices, probe readings, the Drive, battery, the call budget, and how old the data is.
+- `track`: the long-running poller, which keeps the latest readings and the history inside the call budget. While it runs, `fireboard_get_status` costs no FireBoard call, also when every device is off.
 - `check` and `doctor`, for a person at a terminal, and a `/healthz` answer that makes no FireBoard call.
 - `fireboard_get_cook`: the live cook, worked out from readings, with targets, rates, stalls, finish ranges, pit stability, and problems.
 - `fireboard_set_probe_target`: a probe target kept by this server, with a USDA warning. It never changes FireBoard's alerts.

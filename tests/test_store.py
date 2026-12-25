@@ -259,10 +259,22 @@ def test_a_poll_in_the_future_is_due(store, clock):
     assert not store.claim_poll("devices", 60)
 
 
+def test_all_the_poll_times_in_one_look(store, clock):
+    store.note_poll("sessions")
+    store.note_poll("drivelog", "k1")
+    clock.now += 100
+    store.note_poll("devices")
+    clock.now -= 50  # the clock was set back, so that last one cannot be true
+    assert store.last_polls() == {("sessions", ""): NOW, ("drivelog", "k1"): NOW}
+
+
 def test_the_tracker_leaves_a_sign_of_life(store):
     assert store.tracker_seen() is None
     store.note_tracker()
     assert store.tracker_seen() == NOW
+    assert store.tracker_every() is None
+    store.note_tracker(300)
+    assert store.tracker_every() == 300
 
 
 def test_a_single_value_can_be_removed(store):

@@ -1,7 +1,8 @@
-"""Entry point: ``mcp-server-fireboard [serve|call|login|check|doctor] [--version]``.
+"""Entry point: ``mcp-server-fireboard [serve|track|call|login|check|doctor] [--version]``.
 
 serve   speak MCP: stdio by default (the client launches it), or --http for a long-lived service behind
         Cloudflare Access (remote.py). --dry-run makes Drive tools report what they would send.
+track   poll FireBoard and keep the history, until stopped: the service to run next to serve.
 call    call one tool exactly as the model would (through an in-process MCP client, so arguments are
         validated the same way) and print the result: ``call fireboard_get_status``, ``call tools``.
 login   ask for a FireBoard email and password, and store the token that FireBoard gives for them.
@@ -21,6 +22,7 @@ import json
 import logging
 import os
 import sys
+import threading
 import warnings
 from collections.abc import Callable
 from typing import Any
@@ -66,6 +68,29 @@ def _add_serve(sub: Any, common: argparse.ArgumentParser) -> None:
     serve.add_argument("--dry-run", action="store_true", help="Drive tools send nothing (FIREBOARD_DRY_RUN=1)")
     remote.add_http_arguments(serve, default_port=DEFAULT_PORT, default_path=DEFAULT_PATH)
     serve.set_defaults(run=_run_serve)
+
+
+# --- track ----------------------------------------------------------------------------------
+LEAVE_S = 2.0
+
+
+def _run_track(args: argparse.Namespace) -> None:
+    _setup_logging(args)
+    from . import track
+    from .config import load_settings
+
+    with contextlib.suppress(KeyboardInterrupt), asyncio.Runner() as runner:  # that is a second Ctrl-C
+        runner.run(track.run(load_settings()))
+        # Python waits for every thread before it exits, and one may hang in a name lookup or on a dead disk.
+        # The state file takes that: each change is one transaction.
+        leave = threading.Timer(LEAVE_S, os._exit, (0,))
+        leave.daemon = True
+        leave.start()
+
+
+def _add_track(sub: Any, common: argparse.ArgumentParser) -> None:
+    track = sub.add_parser("track", parents=[common], help="Poll FireBoard and keep the history, until stopped")
+    track.set_defaults(run=_run_track)
 
 
 # --- call -----------------------------------------------------------------------------------
@@ -223,6 +248,7 @@ def _add_simulate(sub: Any, common: argparse.ArgumentParser) -> None:
 # One command per line.
 COMMANDS: tuple[Callable[[Any, argparse.ArgumentParser], None], ...] = (
     _add_serve,
+    _add_track,
     _add_call,
     _add_login,
     _add_simulate,

@@ -36,6 +36,24 @@ serials, or device titles; `doctor --online` also makes one call to try FireBoar
 `serve` (the default) speaks MCP over stdio. `serve --http` listens on port 8722 at `/fireboard/mcp`, for use
 behind Cloudflare Access.
 
+## Keep the history: `track`
+
+`track` is the only part that polls FireBoard by itself. Run it as a service next to `serve`, on the same config
+directory. Tools then normally cost no FireBoard calls, and trends have a history to work from.
+
+```sh
+.venv/bin/mcp-server-fireboard track
+```
+
+It fetches the device list every minute, or every 5 minutes while no device is reporting, and the list of sessions
+every 10 minutes. It asks for a Drive's own log only when the copy in the device list is old. After a restart it fills
+the gap from the live session's chart. It stays inside its share of the call budget, and a second `track` started by
+mistake costs nothing more.
+
+It keeps running through outages, refused calls, and a refused token, and logs each of those when it begins and when it
+ends. Without a token it waits: run `login` as the same user, and it goes on by itself within a minute. Publishing to
+MQTT is not there yet. Ctrl-C or SIGTERM stops it.
+
 ## Try it without a fire
 
 `simulate` plays a scripted cook on a fake FireBoard cloud at `127.0.0.1`, and prints the three settings to set in

@@ -325,14 +325,20 @@ class Store:
         with self.write() as db:
             write_meta(db, key, value)
 
-    def note_tracker(self) -> None:
-        """``track`` says it is running."""
+    def note_tracker(self, every_s: float | None = None) -> None:
+        """``track`` says it is running, and how often it fetches the device list now."""
         with self.write() as db:
             write_number(db, "tracker.seen", self.clock())
+            write_meta(db, "tracker.every", None if every_s is None else repr(float(every_s)))
 
     def tracker_seen(self) -> datetime | None:
         with self.read() as db:
             return _optional_utc(read_number(db, "tracker.seen"))
+
+    def tracker_every(self) -> float | None:
+        """Seconds between ``track``'s fetches of the device list, as it last said."""
+        with self.read() as db:
+            return read_number(db, "tracker.every")
 
     # --- when each kind of poll was last made ---------------------------------------------------
 
@@ -346,6 +352,19 @@ class Store:
         with self.read() as db:
             last = read_number(db, _poll_key(kind, device_key))
         return None if last is None or last > self.clock() else utc(last)
+
+    def last_polls(self) -> dict[tuple[str, str], datetime]:
+        """``last_poll`` of every (kind, device key) that has one, in one look."""
+        now = self.clock()
+        with self.read() as db:
+            keys = [key for (key,) in db.execute("SELECT key FROM meta WHERE key LIKE 'poll.%'")]
+            found = {key: read_number(db, key) for key in keys}
+        polls = {}
+        for key, at in found.items():
+            _, kind, device_key = f"{key}.".split(".")[:3]
+            if at is not None and at <= now:
+                polls[kind, device_key] = utc(at)
+        return polls
 
     def claim_poll(self, kind: PollKind, every_s: float, device_key: str = "") -> bool:
         """True when the poll is due, and then it is recorded as made now, so a second tracker finds it done."""

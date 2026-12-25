@@ -36,6 +36,9 @@ One bullet per file or area, so a task adds its own line and touches no other.
 - `src/fireboard_mcp/doctor.py`: `check` and `doctor`
 - `src/fireboard_mcp/cooks.py`: past cooks: sessions joined into cooks, their charts (fetched once and kept when
   finished), probe matching, and statistics; `toolsets/cooks.py` is `fireboard_list_cooks` and `fireboard_get_cook_history`
+- `src/fireboard_mcp/track.py`: the `track` command, the only routine poller: `Tracker.step` makes what is due and returns
+  the wait, and `run` adds the signals. Its docstring has the claim rules and where MQTT plugs in (`Listener`). Tests
+  move a virtual clock by what `step` returns
 - `src/fireboard_mcp/toolsets/feedback.py`: `fireboard_send_feedback`, listed only with `FIREBOARD_FEEDBACK=on`; `register` in the lifespan, `unregister` on stop
 - `src/fireboard_mcp/config.py`: `Settings` from `FIREBOARD_*`, `config.json`, and the token file; `Cooker`
   profiles and `COOKER_TYPES`. A bad value is a sentence in `Settings.problems`. `api_url` is None after a bad

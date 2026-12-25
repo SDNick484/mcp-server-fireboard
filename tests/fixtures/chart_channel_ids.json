@@ -1,0 +1,37 @@
+{
+  "_source": "Written by hand from docs/specs/v1.md section 3 (F-CHART, with channel_id)",
+  "payload": [
+    {
+      "label": "Pit",
+      "degreetype": 2,
+      "device": "00000000-0000-0000-0000-000000000001",
+      "x": [
+        1767322800,
+        1767322860,
+        1767322920
+      ],
+      "y": [
+        225,
+        226,
+        227
+      ],
+      "channel_id": 1
+    },
+    {
+      "label": "Brisket",
+      "degreetype": 1,
+      "device": "00000000-0000-0000-0000-000000000001",
+      "x": [
+        1767322800,
+        1767322860,
+        1767322920
+      ],
+      "y": [
+        60,
+        61,
+        62
+      ],
+      "channel_id": 2
+    }
+  ]
+}

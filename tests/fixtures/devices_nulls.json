@@ -1,0 +1,57 @@
+{
+  "_source": "Written by hand from docs/specs/v1.md section 3 (null and missing fields); field names the design does not give are guesses",
+  "payload": [
+    {
+      "uuid": "00000000-0000-0000-0000-000000000004"
+    },
+    {
+      "uuid": "00000000-0000-0000-0000-000000000005",
+      "id": null,
+      "title": null,
+      "model": null,
+      "model_name": null,
+      "channel_count": null,
+      "channels": null,
+      "latest_temps": null,
+      "last_battery_reading": null,
+      "device_log": null,
+      "last_drivelog": null
+    },
+    {
+      "uuid": "00000000-0000-0000-0000-000000000006",
+      "id": 106,
+      "title": "Side Yard",
+      "model": "FBX2D",
+      "channel_count": 6,
+      "channels": [
+        {
+          "channel": 1,
+          "channel_label": "Probe 1",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 2
+        },
+        {
+          "channel": 3,
+          "last_templog": {}
+        },
+        {
+          "channel": 4,
+          "current_temp": 99,
+          "degreetype": 2,
+          "last_templog": null
+        }
+      ],
+      "latest_temps": [
+        {
+          "temp": 180,
+          "channel": 1,
+          "created": "2026-01-02T03:04:05+00:00",
+          "degreetype": 2
+        }
+      ]
+    }
+  ]
+}

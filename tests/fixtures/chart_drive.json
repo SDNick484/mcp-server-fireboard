@@ -1,0 +1,36 @@
+{
+  "_source": "Written by hand from docs/specs/v1.md section 3 (F-CHART-DRIVE); how the Drive series is told apart is a guess",
+  "payload": [
+    {
+      "label": "Pit",
+      "degreetype": 2,
+      "device": "00000000-0000-0000-0000-000000000001",
+      "x": [
+        1767322800,
+        1767322860,
+        1767322920
+      ],
+      "y": [
+        225,
+        226,
+        227
+      ],
+      "channel_id": 1
+    },
+    {
+      "label": "Drive",
+      "degreetype": null,
+      "device": "00000000-0000-0000-0000-000000000001",
+      "x": [
+        1767322800,
+        1767322860,
+        1767322920
+      ],
+      "y": [
+        0,
+        0.5,
+        1
+      ]
+    }
+  ]
+}

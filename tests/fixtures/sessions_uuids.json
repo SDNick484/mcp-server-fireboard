@@ -1,0 +1,29 @@
+{
+  "_source": "Written by hand from docs/specs/v1.md section 3 (F-SESSIONS, UUIDs, and device objects); field names the design does not give are guesses",
+  "payload": [
+    {
+      "id": 13,
+      "title": "Pork",
+      "start_time": "2026-01-02T01:00:00Z",
+      "end_time": "2026-01-02T09:00:00Z",
+      "device_ids": [
+        "00000000-0000-0000-0000-000000000001"
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Chicken",
+      "start_time": "2026-01-02T01:00:00Z",
+      "end_time": "2026-01-02T09:00:00Z",
+      "devices": [
+        {
+          "uuid": "00000000-0000-0000-0000-000000000001",
+          "title": "Backyard"
+        },
+        {
+          "id": 102
+        }
+      ]
+    }
+  ]
+}

@@ -34,6 +34,7 @@ One bullet per file or area, so a task adds its own line and touches no other.
   profiles and `COOKER_TYPES`. A bad value is a sentence in `Settings.problems`. `api_url` is None after a bad
   `FIREBOARD_API_URL`: make no call then
 - `src/fireboard_mcp/models.py`: the frozen dataclasses every module shares. Add to them, never rename
+- `src/fireboard_mcp/parse.py`: raw JSON to models, never raises; `device_key()`; payloads in `tests/fixtures/`
 - `src/fireboard_mcp/errors.py`: `FireBoardError(code, message)`, shown as `<code>: <sentence>`
 - `src/fireboard_mcp/store.py`: `Store`, all of `state.db`: every table (`MIGRATIONS`) and typed functions for each. It blocks: call it with `asyncio.to_thread`
 - `src/fireboard_mcp/budget.py`: `spend`, `reserve`, `block`, and `state`, after `configure(store, call_budget)`. No request is sent without a `Spent`, which is then told how it went

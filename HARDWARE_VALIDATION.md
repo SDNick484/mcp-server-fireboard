@@ -12,9 +12,21 @@ The detailed instructions are written when the tools they exercise exist.
 
 ## 1. Model, documented GETs, and the nested Drive log
 
+- `F-DEVICES`: save `devices.json` and compare its field names and time format with what `parse.py` reads.
+- `F-PHANTOM`: count the channel records, and see that those past `channel_count` or repeated are dead.
+- `F-SESSIONS`: save `sessions.json` during a cook and after it, and check the field names and what `device_ids` holds.
+- `F-CHART`: save one chart, check the field names, and see whether `channel_id` is the channel number.
+- `F-ALERT`: set an alert in the app, and find it and its unit on the channel in `devices.json`.
+- `F-BATTERY`: compare `last_battery_reading` with the battery level the app shows.
+
 ## 2. Unplugged probe, device off, and temperature units
 
 ## 3. Drive, unlit, fan visible
+
+- `F-DRIVE-EMPTY`: save the Drive log with the Drive off, idle, and running.
+- `F-DRIVE-SCALE`: compare `driveper` with the output the device shows.
+- `F-DRIVE-MODE`: record `modetype` from both endpoints in each mode, and the names of the other Drive log fields.
+- `F-CHART-DRIVE`: save a chart with `drive=1`, and see what marks the Drive series.
 
 ## 4. Unlit, fan running: WiFi off and control probe pulled
 
@@ -33,3 +45,13 @@ The detailed instructions are written when the tools they exercise exist.
 | `F-LIMIT-ALL` | 5 |
 | `F-LIMIT-APP` | 5 |
 | `F-BLOCK` | 5 |
+| `F-DEVICES` | 1 |
+| `F-PHANTOM` | 1 |
+| `F-SESSIONS` | 1 |
+| `F-CHART` | 1 |
+| `F-ALERT` | 1 |
+| `F-BATTERY` | 1 |
+| `F-DRIVE-EMPTY` | 3 |
+| `F-DRIVE-SCALE` | 3 |
+| `F-DRIVE-MODE` | 3 |
+| `F-CHART-DRIVE` | 3 |

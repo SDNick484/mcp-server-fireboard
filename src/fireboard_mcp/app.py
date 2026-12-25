@@ -4,8 +4,8 @@ Tool modules (``toolsets/*.py``) import ``mcp`` from here and decorate their fun
 ``server.py`` imports the tool modules, one per line, so each module registers its tools. None of them
 imports ``server``.
 
-The lifespan loads the settings once at startup. Nothing here talks to FireBoard: startup never spends a
-call, and a tool that needs one asks for it.
+The lifespan loads the settings once at startup, and sets up the call budget and the FireBoard client with
+them. Nothing here talks to FireBoard: startup never spends a call, and a tool that needs one asks for it.
 """
 
 from __future__ import annotations
@@ -16,9 +16,10 @@ from contextlib import asynccontextmanager
 
 from mcp.server import MCPServer
 
-from . import __version__
+from . import __version__, api
 from .config import Settings, load_settings
 from .remote import request_state_security
+from .source import CloudSource
 from .tasks import stop_background_tasks
 
 log = logging.getLogger(__name__)
@@ -27,6 +28,7 @@ log = logging.getLogger(__name__)
 SHUTDOWN_TIMEOUT = 5.0
 
 _settings: Settings | None = None
+_source: CloudSource | None = None
 
 
 def get_settings() -> Settings:
@@ -35,13 +37,20 @@ def get_settings() -> Settings:
     return _settings
 
 
+def get_source() -> CloudSource:
+    """Where readings come from, and ``get_source().client`` for the Drive. Only while the server is running."""
+    assert _source is not None, "server lifespan has not started"
+    return _source
+
+
 @asynccontextmanager
 async def lifespan(_server: MCPServer) -> AsyncIterator[None]:
     """Load the settings at startup, and say what is wrong with them (stderr only)."""
-    global _settings
+    global _settings, _source
     _settings = load_settings()
     for problem in _settings.problems:
         log.warning("config: %s", problem)
+    _source = CloudSource(api.connect(_settings))
     # Imported here: the feedback tool module imports ``mcp`` from this module.
     from .toolsets import feedback
 
@@ -53,6 +62,7 @@ async def lifespan(_server: MCPServer) -> AsyncIterator[None]:
             feedback.unregister()
         await stop_background_tasks(SHUTDOWN_TIMEOUT, "background tasks")
         _settings = None
+        _source = None
 
 
 mcp = MCPServer(

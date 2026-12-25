@@ -111,6 +111,18 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "our own guess",
         "low",
     ),
+    Assumption(
+        "F-DRIVE-NESTED",
+        "last_drivelog in devices.json is as fresh as drivelog.json",
+        "our own guess",
+        "low",
+    ),
+    Assumption(
+        "F-TOKEN",
+        "A token lasts until it is revoked, so one that got a 401 never works again",
+        "docs.fireboard.io/app/app-api/ documents no expiry",
+        "medium",
+    ),
 )
 
 BY_ID = by_id(ASSUMPTIONS)

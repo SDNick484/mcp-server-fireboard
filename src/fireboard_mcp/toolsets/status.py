@@ -16,8 +16,8 @@ from ..remote import tier
 from ..tools import READ_ONLY
 
 NOT_CONFIGURED = (
-    "No FireBoard token is configured. Set FIREBOARD_TOKEN, or put the token in the file named token in the "
-    "config directory, then restart. The README has the settings."
+    "No FireBoard token is configured. Run mcp-server-fireboard login in a terminal, or set FIREBOARD_TOKEN, "
+    "then restart. The README has the settings."
 )
 
 

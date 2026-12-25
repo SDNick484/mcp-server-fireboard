@@ -1,0 +1,82 @@
+[build-system]
+requires = ["setuptools>=77"]  # 77: SPDX `license` strings (PEP 639)
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-server-fireboard"
+dynamic = ["version"]  # from fireboard_mcp.__version__ (below)
+description = "MCP server for FireBoard thermometers and the FireBoard Drive fan, within the cloud API's call limit"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Nicholas E. Andrade" }]
+requires-python = ">=3.12"
+keywords = [
+    "mcp",
+    "mcp-server",
+    "fireboard",
+    "thermometer",
+    "bbq",
+    "home-assistant",
+]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Framework :: AsyncIO",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Home Automation",
+]
+dependencies = [
+    "mcp>=2.4,<3",
+    "httpx2>=2.10",          # the FireBoard cloud API
+    "aiomqtt>=2.3,<3",       # Home Assistant over MQTT
+    "pyjwt[crypto]>=2.15",   # verifying Cloudflare Access assertions (remote.py)
+    "uvicorn>=0.31",         # the HTTP transport (remote.py)
+    "typing_extensions>=4.7",
+]
+
+[project.urls]
+Homepage = "https://github.com/SDNick484/mcp-server-fireboard"
+Issues = "https://github.com/SDNick484/mcp-server-fireboard/issues"
+Changelog = "https://github.com/SDNick484/mcp-server-fireboard/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "anyio>=4",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pip-audit>=2.10",  # the audit job
+]
+
+[project.scripts]
+mcp-server-fireboard = "fireboard_mcp.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "fireboard_mcp.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, pyupgrade, bugbear, simplify
+select = ["E", "W", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Synced from mcp-server-shared, which also serves siblings on Python 3.11, so it cannot use
+# PEP 695 type parameters yet. Change it there, never here (see CLAUDE.md).
+"src/fireboard_mcp/tasks.py" = ["UP047"]
+
+[tool.mypy]
+files = ["src"]
+strict = true

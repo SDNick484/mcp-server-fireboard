@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in mcp-server-fireboard itself is wrong (a crash, a wrong reply, bad docs).
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the question is whether a feature works with your device, use the **Hardware report** template instead.
+
+        Never paste your FireBoard token or password, a device UUID, a serial number, or a network name or address.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: The tool you called (or the command you ran), its arguments, and the reply or error.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`mcp-server-fireboard --version`, or the commit if installed from git"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Where mcp-server-fireboard runs
+      description: OS, Python version, and how it is run (stdio from Claude Desktop or Code, a service, ...)
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Server log around the problem
+      description: "`serve -v` logs more. Read it before pasting."
+      render: text

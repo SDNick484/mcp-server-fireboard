@@ -1,0 +1,99 @@
+# CLAUDE.md
+
+## What this is
+
+`mcp-server-fireboard`: an MCP server for FireBoard thermometers and the FireBoard Drive fan, through
+FireBoard's cloud API, which allows 17 calls in 5 minutes per IP address. Sibling of `mcp-server-omv`,
+`-misterfpga`, `-sofabaton`, and the others that share code through `mcp-server-shared`. The design is
+`docs/specs/v1.md` and the task list is `docs/plans/v1.md`; where they disagree, the design wins. Section 1 of
+the plan (conventions and the interfaces between tasks) applies to every change.
+
+## The gate
+
+Run it before every commit, through the repo's virtualenv. CI runs the same checks.
+
+```sh
+pytest && ruff check . && ruff format --check . && mypy && python scripts/sync_shared.py --check
+```
+
+A skipped test because a tool is missing is not a pass. Never skip, xfail, or loosen a test.
+
+## Layout
+
+One bullet per file or area, so a task adds its own line and touches no other.
+
+- `src/fireboard_mcp/__init__.py`: the version, and the only place it lives (`pyproject.toml` reads it)
+- `src/fireboard_mcp/__main__.py`: `python -m fireboard_mcp`
+- `src/fireboard_mcp/app.py`: the `MCPServer` instance `mcp`, its instructions, its lifespan (loads `Settings`;
+  nothing calls FireBoard at startup), and `get_settings()`. Tool modules import `mcp` from here
+- `src/fireboard_mcp/server.py`: one `import fireboard_mcp.toolsets.<area>` line per tool module, then
+  `trim_tools(mcp)`
+- `src/fireboard_mcp/toolsets/status.py`: `fireboard_get_status`: configuration only, no FireBoard call
+- `src/fireboard_mcp/config.py`: `Settings` from `FIREBOARD_*`, `config.json`, and the token file; `Cooker`
+  profiles and `COOKER_TYPES`. A bad value is a sentence in `Settings.problems`. `api_url` is None after a bad
+  `FIREBOARD_API_URL`: make no call then
+- `src/fireboard_mcp/models.py`: the frozen dataclasses every module shares. Add to them, never rename
+- `src/fireboard_mcp/errors.py`: `FireBoardError(code, message)`, shown as `<code>: <sentence>`
+- `src/fireboard_mcp/redaction.py`: the token and UUID rules for the shared log redactor; `install()` runs when the
+  command line sets up logging, and `config.py` masks the configured token itself
+- `src/fireboard_mcp/assumptions.py`: `ASSUMPTIONS`, one `Assumption(...)` after another
+- `src/fireboard_mcp/cli.py`: `serve` (stdio, or `--http` on port 8722, path `/fireboard/mcp`), `call`, and
+  `--version`; a new command is a function and one line in `COMMANDS`
+- **Shared with the siblings. Do not edit these.** `src/fireboard_mcp/remote.py`, `logsafe.py`, `tasks.py`,
+  `ratelimit.py`, `registry.py`, `lookup.py`, `tools.py`, `feedback.py`; `tests/test_remote.py`,
+  `test_authorization.py`, `test_logsafe.py`, `test_tasks.py`, `test_ratelimit.py`, `test_registry.py`,
+  `test_lookup.py`, `test_feedback.py`, `test_tool_annotations.py`; `scripts/sync_shared.py`;
+  `deploy/alpine/commit.sh`; `shared.lock`. To change one, change it in mcp-server-shared, then run
+  `python scripts/sync_shared.py --update` here
+- `scripts/smoke_stdio.py`: launches an installed server over stdio and checks the first exchange (CI's
+  `wheel-smoke` job)
+- `.github/workflows/ci.yml`: `test`, `wheel-smoke`, `audit`, and `shared-drift`. A new job is a whole new block
+  at the end
+- `tests/`: `conftest.py` (clears `FIREBOARD_*` and gives each test its own config directory), `test_tools.py`
+  (`TOOL_NAMES`, annotations, tiers, and the README tool tables), `test_config.py` (settings, cooker profiles,
+  and the README settings table), `test_models.py`, `test_cli.py`, `test_stdio.py`, `test_main_module.py`,
+  `test_redaction.py`, `test_assumptions.py`, and `test_private_data.py`. Async tests use anyio's plugin
+
+## What changes together with a tool
+
+A tool is not done until all of these are in the same PR:
+
+1. its module under `src/fireboard_mcp/toolsets/`
+2. one import line in `src/fireboard_mcp/server.py`
+3. one line in `TOOL_NAMES` (`tests/test_tools.py`)
+4. one row in the README `## Tools` table and one in `## Who may call what`
+5. a `CHANGELOG.md` `[Unreleased]` line
+6. any new assumption: the `Assumption(...)` in `assumptions.py`, a row in the README verification table, and a
+   line under its step in `HARDWARE_VALIDATION.md` (with a row in "Which step confirms what")
+7. a line in this file's Layout
+
+## One entry per line
+
+Every list, table, registry, and import block that several tasks add to is written one entry per line, so
+parallel branches add lines and do not conflict: the imports in `server.py`, `TOOL_NAMES`, `ASSUMPTIONS`,
+`SETTINGS_ENV`, `COOKER_TYPES`, `COMMANDS`, `dependencies` in `pyproject.toml`, and the README and
+`HARDWARE_VALIDATION.md` tables. Add your line. Do not reflow, sort, or reorder anyone else's.
+
+## Rules for changes
+
+- Every tool: name `fireboard_<verb>_<noun>`, a `title`, a `ToolAnnotations` preset from the shared `tools.py`,
+  `@tier(...)` directly under `@mcp.tool`, arguments as `Annotated[T, Field(...)]`, a `TypedDict` result (from
+  `typing_extensions`), and a docstring that says what it returns, has a "Use it when" sentence in the words
+  people say (pit, grill, egg, kettle, blower), and states the unit, the data age, and the API cost.
+- **Writes are off by default** (`FIREBOARD_ALLOW_WRITES=0`).
+- **Don't invent FireBoard behavior.** Anything not confirmed on hardware is an `Assumption` with its `F-` id
+  from section 3 of the design, cited as `# ASSUMPTION <id>` where code depends on it.
+  `tests/test_assumptions.py` enforces it.
+- Names from FireBoard are data: they go in data fields, never in an instruction or an error sentence.
+- Never return, log, or publish a token, UUID, serial number, or network detail.
+- Log to **stderr only**, through `logsafe`. Stdout is the MCP stdio transport.
+- Tests use `anyio`, virtual time, and no network. **Never call fireboard.io**, in a test or by hand.
+- Write fresh code. Copy nothing from any FireBoard project.
+- Init is OpenRC, never systemd. Use `vim` in any instruction.
+- Prose uses plain words, the Oxford comma, and no en or em dashes.
+
+## This repository is public
+
+No real name, address, host name, email, UUID, serial number, or token in code, tests, fixtures, docs, or
+commit messages. Use `192.0.2.0/24`, `mcp.example.com`, `user@example.com`, device titles such as "Backyard",
+and UUIDs of the form `00000000-0000-0000-0000-0000000000NN`.

@@ -42,9 +42,15 @@ async def lifespan(_server: MCPServer) -> AsyncIterator[None]:
     _settings = load_settings()
     for problem in _settings.problems:
         log.warning("config: %s", problem)
+    # Imported here: the feedback tool module imports ``mcp`` from this module.
+    from .toolsets import feedback
+
+    feedback_on = feedback.register(_settings)  # FIREBOARD_FEEDBACK: the tool is listed only while the server runs
     try:
         yield
     finally:
+        if feedback_on:
+            feedback.unregister()
         await stop_background_tasks(SHUTDOWN_TIMEOUT, "background tasks")
         _settings = None
 

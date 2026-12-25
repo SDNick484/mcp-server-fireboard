@@ -761,6 +761,7 @@ class _Change:
 
     async def _superseded(self) -> TargetResult:
         """Someone asked for off. If the target may have left, off is sent once more, so that it is the last word."""
+        # ASSUMPTION F-WRITE-ORDER: the command that FireBoard took last is the one the device ends with.
         stop = Refused("superseded_by_off", "Someone asked for the fan to be turned off, so the target was not sent.")
         if not self.target_left:
             return await self._finish(self._refused(stop))

@@ -6,9 +6,9 @@ An [MCP](https://modelcontextprotocol.io) server for [FireBoard](https://www.fir
 FireBoard Drive fan.
 
 > **Status: being built. Nothing here has been checked on hardware.** Today the server installs, serves over
-> stdio and HTTP, logs in to FireBoard, and reports what the devices read now. It does not follow a cook yet.
-> It can set the Drive's target and turn the fan off, but only after you allow it, and both are experimental. The
-> design is [docs/specs/v1.md](docs/specs/v1.md).
+> stdio and HTTP, logs in to FireBoard, reports what the devices read now, follows the live cook, and compares it
+> with past ones. It can set the Drive's target and turn the fan off, but only after you allow it, and both are
+> experimental. The design is [docs/specs/v1.md](docs/specs/v1.md).
 
 Not affiliated with FireBoard Labs.
 
@@ -221,6 +221,7 @@ checked.
 | `F-WRITE-ACK` | medium | simulator-only |
 | `F-WRITE-LAG` | low | simulator-only |
 | `F-WRITE-UNIT` | low | simulator-only |
+| `F-WRITE-ORDER` | low | simulator-only |
 | `F-OFF-REARM` | low | simulator-only |
 | `F-PROGRAM` | low | simulator-only |
 | `F-OFFLINE` | medium | simulator-only |

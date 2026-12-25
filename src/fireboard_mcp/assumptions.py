@@ -167,6 +167,12 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "low",
     ),
     Assumption(
+        "F-WRITE-ORDER",
+        "The device gets commands in the order in which FireBoard accepted them",
+        "our own guess",
+        "low",
+    ),
+    Assumption(
         "F-OFF-REARM",
         "After off, the old setpoint does not come back by itself",
         "our own guess",

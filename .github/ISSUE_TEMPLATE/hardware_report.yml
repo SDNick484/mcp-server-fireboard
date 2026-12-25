@@ -1,0 +1,41 @@
+name: Hardware report
+description: What worked (and didn't) with your FireBoard. Reports that everything worked are just as useful.
+title: "Hardware report: <model>"
+labels: ["hardware-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. Every detail of how FireBoard behaves that is not confirmed is recorded as an assumption
+        in `assumptions.py`, and each report moves one to confirmed or disproved.
+
+        **Before pasting anything:** never include your token or password, a device UUID, a serial number, or a
+        network name or address.
+  - type: input
+    id: model
+    attributes:
+      label: FireBoard model
+      description: e.g. FireBoard 2 Drive. Say whether a Drive fan is attached.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Where mcp-server-fireboard runs
+      description: OS, Python version, and how it is run (stdio from Claude Desktop or Code, a service, ...)
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked
+      description: Tick what you tried and saw work with the real device.
+      options:
+        - label: The server started and `fireboard_get_status` answered
+  - type: textarea
+    id: details
+    attributes:
+      label: What didn't work, or surprised you
+      description: |
+        What you asked for, what happened, and the tool's reply. If you followed HARDWARE_VALIDATION.md,
+        say which steps passed.

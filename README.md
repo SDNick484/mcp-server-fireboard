@@ -1,0 +1,94 @@
+# mcp-server-fireboard
+
+[![CI](https://github.com/SDNick484/mcp-server-fireboard/actions/workflows/ci.yml/badge.svg)](https://github.com/SDNick484/mcp-server-fireboard/actions/workflows/ci.yml)
+
+An [MCP](https://modelcontextprotocol.io) server for [FireBoard](https://www.fireboard.com/) thermometers and the
+FireBoard Drive fan.
+
+> **Status: being built. Nothing here has been checked on hardware.** Today the server installs, serves over
+> stdio and HTTP, and reports its configuration. It does not read temperatures or control a Drive yet. The
+> design is [docs/specs/v1.md](docs/specs/v1.md).
+
+Not affiliated with FireBoard Labs.
+
+## Install
+
+Not on PyPI yet. From a checkout, with Python 3.12 or newer:
+
+```sh
+python -m venv .venv && .venv/bin/python -m pip install .
+.venv/bin/mcp-server-fireboard call get_status
+```
+
+`serve` (the default) speaks MCP over stdio. `serve --http` listens on port 8722 at `/fireboard/mcp`, for use
+behind Cloudflare Access.
+
+## Configuration
+
+Settings are environment variables. All but `FIREBOARD_TOKEN` and `FIREBOARD_CONFIG_DIR` can also go in
+`config.json` in the config directory, under the name without `FIREBOARD_`, in lower case (`allow_writes`). The
+environment wins. A bad value is reported by `fireboard_get_status` and never stops the server.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `FIREBOARD_TOKEN` | `none` | API token. Without it, the token file in the config directory is used |
+| `FIREBOARD_CONFIG_DIR` | `$XDG_CONFIG_HOME/mcp-server-fireboard` | Where `config.json`, the token, and the state live |
+| `FIREBOARD_ALLOW_WRITES` | `0` | `1` lets the Drive tools send commands |
+| `FIREBOARD_DRY_RUN` | `0` | Drive tools report what they would send |
+| `FIREBOARD_CALL_BUDGET` | `15` | Calls per 5 minutes, 12 to 15. Turning the fan off may use 2 more |
+| `FIREBOARD_MQTT_URL` | `none` | The broker. Without it, `track` only polls |
+| `FIREBOARD_MQTT_USERNAME` | `none` | Broker user |
+| `FIREBOARD_MQTT_PASSWORD` | `none` | Broker password |
+| `FIREBOARD_MQTT_PASSWORD_FILE` | `none` | File holding the broker password |
+| `FIREBOARD_MQTT_TOPIC_PREFIX` | `fireboard` | First part of every topic |
+| `FIREBOARD_MQTT_DISCOVERY_PREFIX` | `homeassistant` | Home Assistant's discovery prefix |
+| `FIREBOARD_FEEDBACK` | `off` | `on` lists `fireboard_send_feedback` |
+| `FIREBOARD_API_URL` | `https://fireboard.io` | Accepts only a loopback address, for the simulator |
+
+### Cooker profiles
+
+`config.json` says which probe is each cooker's pit. A Drive target needs a profile.
+
+```json
+{"cookers": {"egg": {"type": "kamado", "channel": 1}, "kettle": {"type": "kettle", "channel": 1}}}
+```
+
+`type` and `channel` are required. `device` (a title or key) is needed when the account has more than one device.
+`type` fills in the rest, in degrees Fahrenheit, and `minimum_f`, `maximum_f`, `max_increase_f`,
+`max_fan_percent`, and `advice` override it. A profile with anything wrong in it is left out whole.
+
+| Type | Minimum | Maximum | Largest increase | Fan maximum |
+| --- | --- | --- | --- | --- |
+| `kettle` | 180 F | 325 F | 75 F | 100% |
+| `kamado` | 180 F | 300 F | 50 F | 30% |
+| `other` | 180 F | 275 F | 50 F | 100% |
+
+The minimum can be raised and never lowered. The maximum can be set up to 350 F.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `fireboard_get_status` | Says what is configured: token, writes, cooker profiles, and problems |
+
+## Who may call what
+
+Over HTTP, a person signed in through Cloudflare Access may call every tool. An admitted service token gets the
+tiers in `MCP_AUTOMATION_TIERS`, by default `read` and `power-off`.
+
+| Tool | Tier |
+| --- | --- |
+| `fireboard_get_status` | `read` |
+
+## Verification status
+
+What the server relies on about FireBoard that real hardware has not confirmed yet. The ids are in
+`src/fireboard_mcp/assumptions.py`, and [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) says how each one is
+checked.
+
+| Assumption | Confidence | Status |
+| --- | --- | --- |
+
+## License
+
+MIT. See [LICENSE](LICENSE).

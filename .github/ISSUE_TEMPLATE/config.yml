@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Hardware validation checklist
+    url: https://github.com/SDNick484/mcp-server-fireboard/blob/main/HARDWARE_VALIDATION.md
+    about: Step-by-step checks to run on your FireBoard before (or instead of) filing a hardware report.
+  - name: What each FireBoard detail is based on
+    url: https://github.com/SDNick484/mcp-server-fireboard/blob/main/src/fireboard_mcp/assumptions.py
+    about: Every assumption about FireBoard, its source, and whether real hardware has confirmed it.

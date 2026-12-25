@@ -1,0 +1,8 @@
+# Which mcp-server-shared commit this repo's shared files come from, and this
+# repo's package name (it replaces __PKG__). Written by
+# `python scripts/sync_shared.py --update`; see that script. `version`, when
+# present, is the tag on that commit: a label only, the commit is the pin. An
+# optional `exclude = ["remote"]` names shared modules this repo doesn't take.
+repo = "SDNick484/mcp-server-shared"
+commit = "ab33d3fa78aadd8a7c1dff578ba5e04738602c4b"
+package = "fireboard_mcp"

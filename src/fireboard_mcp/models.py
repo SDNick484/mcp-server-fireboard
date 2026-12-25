@@ -73,6 +73,15 @@ class Session:
 
 
 @dataclass(frozen=True)
+class Cook:
+    title: str
+    device_key: str
+    started: datetime
+    ended: datetime | None
+    sessions: tuple[Session, ...]  # oldest first; empty for a cook known only from readings
+
+
+@dataclass(frozen=True)
 class Series:
     device_key: str
     label: str

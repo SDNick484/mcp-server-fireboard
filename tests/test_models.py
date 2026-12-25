@@ -17,6 +17,7 @@ INTERFACE = {
     models.Device: "uuid key title model numeric_id channels drive battery_percent",
     models.Snapshot: "devices fetched_at source problems",
     models.Session: "id title started ended device_refs",
+    models.Cook: "title device_key started ended sessions",
     models.Series: "device_key label channel kind points",
     Cooker: "name type channel device minimum_f maximum_f max_increase_f max_fan_percent advice",
 }

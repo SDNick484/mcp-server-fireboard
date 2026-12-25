@@ -8,6 +8,7 @@ call    call one tool exactly as the model would (through an in-process MCP clie
 login   ask for a FireBoard email and password, and store the token that FireBoard gives for them.
 check   say whether a token is configured, whether it works, and which devices are there (one call).
 doctor  report the setup, the budget, what is unverified, and the last errors (--online: one call too).
+        --dump DIR writes FireBoard's answers, scrubbed, to a new directory instead (up to 8 calls).
 
 A new command is a function that adds its parser, and one line in ``COMMANDS``.
 """
@@ -25,6 +26,7 @@ import sys
 import threading
 import warnings
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from . import __version__, redaction, remote
@@ -213,14 +215,15 @@ def _add_login(sub: Any, common: argparse.ArgumentParser) -> None:
 def _report(args: argparse.Namespace) -> None:
     _setup_logging(args, default=logging.CRITICAL)  # what went wrong is in the report
     from .config import load_settings
-    from .doctor import run_check, run_doctor
+    from .doctor import run_check, run_doctor, run_dump
 
     settings = load_settings()
-    work = (
-        run_check(settings)
-        if args.cmd == "check"
-        else run_doctor(settings, online=args.online, verbose=bool(args.verbose))
-    )
+    if args.cmd == "check":
+        work = run_check(settings)
+    elif args.dump is not None:
+        work = run_dump(settings, Path(args.dump), say=lambda line: print(line, flush=True))
+    else:
+        work = run_doctor(settings, online=args.online, verbose=bool(args.verbose))
     with contextlib.suppress(KeyboardInterrupt):
         ok, lines = asyncio.run(work)
         print("\n".join(lines))
@@ -235,7 +238,9 @@ def _add_check(sub: Any, common: argparse.ArgumentParser) -> None:
 
 def _add_doctor(sub: Any, common: argparse.ArgumentParser) -> None:
     doctor = sub.add_parser("doctor", parents=[common], help="Report the setup, budget, and last errors")
-    doctor.add_argument("--online", action="store_true", help="also try FireBoard, with one call")
+    what = doctor.add_mutually_exclusive_group()
+    what.add_argument("--online", action="store_true", help="also try FireBoard, with one call")
+    what.add_argument("--dump", metavar="DIR", help="write FireBoard's answers, scrubbed, to a new directory")
     doctor.set_defaults(run=_report)
 
 

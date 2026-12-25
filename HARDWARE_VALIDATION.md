@@ -8,9 +8,63 @@ Drive writes stay experimental until step 3 passes. No test with a lit fire happ
 
 ## Before you start
 
-The detailed instructions are written when the tools they exercise exist.
+You need the FireBoard with its Drive fan, two or more probes, a mug, a way to boil water, a phone with the FireBoard
+app, and a Linux machine on the same network. Keep the cooker cold: every step here is unlit.
+
+Install from a checkout, log in, and see that it works. Run these in a terminal on the Linux machine:
+
+```sh
+python -m venv .venv && . .venv/bin/activate && python -m pip install .
+mcp-server-fireboard login
+mcp-server-fireboard check
+```
+
+- **Stop everything else that calls FireBoard**: `track`, `serve`, Home Assistant, and other integrations. FireBoard
+  allows 17 calls in 5 minutes for each network. Close the app too, except where a step says to use it.
+- **Count the calls.** `check` costs 1, `call get_status` at most 1, and `doctor --dump` up to 8, so wait 5 minutes
+  after a dump. The server counts its own calls and refuses past its limit. A `curl` command is not counted, so after
+  one, leave room by hand.
+- **Two kinds of saved files.** `mcp-server-fireboard doctor --dump DIR` writes scrubbed copies, which may be shared
+  once you have read them. A `curl` answer is raw: it holds your UUIDs, network names, and addresses. Keep raw files
+  in `~/fireboard-raw`, never in the checkout, and never paste one into an issue.
+- **A dump hides what it does not know.** A field or word that the server has not heard of shows as its name and a
+  stand-in such as `<text>` or `<integer>`. That is a finding: look at the raw answer, write down what kind of value it
+  is, and only then add it to the list in `src/fireboard_mcp/doctor.py`.
+- **A token file for `curl`**, so the token stays out of the process list and the shell history. Make it when a step
+  uses `curl`, and remove it after:
+
+```sh
+umask 077
+mkdir -p ~/fireboard-raw
+printf 'Authorization: Token %s\n' "$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/mcp-server-fireboard/token")" > ~/fireboard-raw/auth.txt
+# ... the step's curl commands, then:
+rm ~/fireboard-raw/auth.txt
+```
+
+**Recording a result.** For each item, write the date, what you saw, and confirmed or refuted under the step. When a
+step confirms an assumption, set its `status` to `"hardware-verified"` in `src/fireboard_mcp/assumptions.py` and in the
+README table. When it refutes one, set `"hardware-contradicted"`, put what you saw in `note`, and open an issue. An
+item that could not be run stays `simulator-only`.
 
 ## 1. Model, documented GETs, and the nested Drive log
+
+Reads only. Power the device, plug in two probes, and set it to Fahrenheit. Set one alert on the channel 2 probe in the
+app. For `F-DRIVE-NESTED`, take the Drive fan off the cooker, lay it on a table, and set 180 F on the device with the
+control probe at room temperature, so the fan turns.
+
+Write down the model printed on the device, the firmware version the app shows, and the date. Then save the scrubbed
+dump and the raw device list, and note its UUID for step 3:
+
+```sh
+mcp-server-fireboard doctor --dump ~/fireboard-dumps/1
+mcp-server-fireboard call get_status
+# with the token file from "Before you start":
+curl -sS -H @"$HOME/fireboard-raw/auth.txt" -o ~/fireboard-raw/devices.json https://fireboard.io/api/v1/devices.json
+```
+
+The dump writes `devices.json`, `drivelog.json`, `device.json`, `temps.json`, `sessions.json`, `session.json`,
+`chart.json`, and `chart_drive.json`. A file that is missing names an endpoint that did not answer: write down the
+line that the command printed about it.
 
 - `F-DEVICES`: save `devices.json` and compare its field names and time format with what `parse.py` reads.
 - `F-PHANTOM`: count the channel records, and see that those past `channel_count` or repeated are dead.
@@ -18,10 +72,35 @@ The detailed instructions are written when the tools they exercise exist.
 - `F-CHART`: save one chart, check the field names, and see whether `channel_id` is the channel number.
 - `F-ALERT`: set an alert in the app, and find it and its unit on the channel in `devices.json`.
 - `F-BATTERY`: compare `last_battery_reading` with the battery level the app shows.
-- `F-DRIVE-NESTED`: with the Drive running, fetch `devices.json` and `drivelog.json` within a few seconds of each other, three times, a minute apart. The two `created` times are within 20 seconds of each other, and `last_drivelog` is never missing.
+- `F-DRIVE-NESTED`: with the Drive running, run `doctor --dump` three times, 6 minutes apart, into three directories. Each fetches `devices.json` and `drivelog.json` within seconds of each other, and keeps the distance between their times. Confirmed: in every dump the `created` in `last_drivelog` and the one in `drivelog.json` are within 20 seconds of each other, and `last_drivelog` is never missing. Refuted: they are further apart, or `last_drivelog` is missing while `drivelog.json` has a log.
 - `F-TOKEN`: write down the date of the login, and keep using that token. It is wrong if a call answers `auth_failed` when nobody changed the password, logged out everywhere, or logged in again. Note how many days it lasted, and whether a second `login` ends the first token.
+- `F-CHART-LIVE`: with a session that has run for 20 minutes or more, run `doctor --dump`, and compare `chart.json` with `session.json` and `devices.json` from the same dump. Confirmed: the first `x` is within a few minutes of the session's `start_time`, and the last within a few minutes of the newest `created` in `devices.json`. Refuted: the chart ends more than 5 minutes back, or does not start at the start.
+
+What each other item means: confirmed when what you saw is what the line says, and the field names and value types in
+the dump are the ones that `src/fireboard_mcp/parse.py` reads. Refuted when a name, type, or meaning differs; write down
+both. A `model` that shows as `<text>` in the dump is a model the server has not heard of: write it down.
 
 ## 2. Unplugged probe, device off, and temperature units
+
+Reads only. No assumption is settled by this step alone. It checks that a missing reading stays missing, and that each
+unit is read as itself. Put two probes, on channels 1 and 2, in a mug of hot water. Run `doctor --dump` into a new
+directory for each state, 5 minutes apart, and `call get_status` costs 1 more call each.
+
+```sh
+mcp-server-fireboard doctor --dump ~/fireboard-dumps/2-unplugged
+mcp-server-fireboard call get_status
+```
+
+- **Probe unplugged**: pull the channel 2 probe, wait 2 minutes, and dump. Confirmed: channel 2 has no
+  `last_templog` (absent or null) and no entry in `temps.json`, and `get_status` gives it no temperature. Refuted: it
+  shows 0, the last temperature with an old time, or a special number; write down which.
+- **Device off**: turn the device off, wait 5 minutes, and dump. Confirmed: the device is still listed, `temps.json`
+  is empty, and `get_status` calls it offline, with no temperature shown as current. Refuted: it is gone from the list,
+  or an old temperature is shown as current. Note what `drivelog.json` holds.
+- **Fahrenheit, then Celsius**: turn the device on, set it to F, and dump. Set it to C, wait 2 minutes, and dump.
+  Confirmed: `degreetype` is 2 in F and 1 in C, the temperatures and the alert are in that unit, and `get_status` states
+  the unit that the screen shows. Refuted: another number, a mix of units, or an alert left in the old unit. Set the
+  device back to F.
 
 ## 3. Drive, unlit, fan visible
 
@@ -29,6 +108,22 @@ The detailed instructions are written when the tools they exercise exist.
 - `F-DRIVE-SCALE`: compare `driveper` with the output the device shows.
 - `F-DRIVE-MODE`: record `modetype` from both endpoints in each mode, and the names of the other Drive log fields.
 - `F-CHART-DRIVE`: save a chart with `drive=1`, and see what marks the Drive series.
+
+For these reads, take the Drive fan off the cooker and lay it on a table, and put two probes in hot water. Set the
+Drive from the device or the app, not from this server: off, a target under the water's temperature (idle), a target
+over it (running), and manual mode if the device has it. In each state wait 2 minutes, note the screen and the fan, and
+run `mcp-server-fireboard doctor --dump ~/fireboard-dumps/3-STATE` (a new name for each state) and `mcp-server-fireboard call get_status`, 5 minutes
+apart from the last. To see a word that the dump hides, read the log itself:
+
+```sh
+# with the token file, and UUID from the raw devices.json of step 1
+curl -sS -H @"$HOME/fireboard-raw/auth.txt" "https://fireboard.io/api/v1/devices/$UUID/drivelog.json"
+```
+
+- `F-DRIVE-EMPTY` is confirmed when the log is `{}` with the Drive off, and refuted when it then holds fields. Write down which states answer `{}`.
+- `F-DRIVE-SCALE` is confirmed when `driveper` times 100 is the output on the screen, and refuted when it is the percentage itself or goes over 1.
+- `F-DRIVE-MODE` is confirmed when `modetype` is `off`, `auto`, or `manual` in one endpoint and a number in the other. Write down the word and the number for each state.
+- `F-CHART-DRIVE` is confirmed when the Drive series in `chart_drive.json` has no `channel_id` and the label `Drive`, `Drive Output`, `Fan`, or `Fan Output`. Anything else is refuted: write down what tells it apart.
 
 ### The writes
 
@@ -40,15 +135,40 @@ FireBoard. If the fan does something you did not ask for, unplug it, and write d
 
 For each item, note the tool's whole result, what the device's screen showed, and what the fan did.
 
+The tools are run from the terminal. The profile goes in `config.json` in the config directory
+(`vim ~/.config/mcp-server-fireboard/config.json`):
+
+```json
+{"cookers": {"kettle": {"type": "kettle", "channel": 1}}}
+```
+
+See what would be sent before anything is, then send:
+
+```sh
+export FIREBOARD_ALLOW_WRITES=1
+mcp-server-fireboard call fireboard_set_drive_target target=185 unit=F --dry-run
+mcp-server-fireboard call fireboard_set_drive_target target=185 unit=F
+mcp-server-fireboard call fireboard_drive_off
+```
+
+For `F-WRITE-ORDER`, run the target with `-v`. The line `fireboard: target: 200` means that FireBoard has taken the
+target: run off in the second terminal then (with `FIREBOARD_ALLOW_WRITES=1` set there too):
+
+```sh
+mcp-server-fireboard call fireboard_set_drive_target target=185 unit=F -v
+```
+
 - `F-WRITE-TARGET`: set 180 F on the device, wait a minute, and ask `fireboard_set_drive_target` for 185 F with the profile on the channel that the Drive follows. Confirmed: the screen shows 185 F and the fan runs. Refuted: any other setpoint, a fixed fan speed, or no change after 2 minutes.
 - `F-WRITE-OFF`: with the fan running, call `fireboard_drive_off`. Confirmed: the fan stops within a minute, and the screen shows the Drive as off or a setpoint of 0. Refuted: the fan still turns after a minute, or starts again. Unplug it then, and use neither tool until that is understood.
 - `F-WRITE-CHANNEL`: with the Drive on channel 1 at 180 F, change the profile to channel 2, restart the server, and ask for 185 F. Confirmed: the screen shows channel 2 as the control channel before the setpoint changes, and the result is `confirmed` with `channel_command_sent`. Refuted: the channel stays, or the command changed the setpoint or the fan speed too. Repeat it after `fireboard_drive_off`: if the result is `channel_unverified`, an idle Drive reports no channel, and the first target of a cook has to be set by hand.
 - `F-WRITE-ACK`: with 185 F in force, turn the device's WiFi off, and within a minute ask for 180 F. Confirmed: the result is `sent_unconfirmed` and the screen keeps the old setpoint, so accepted did not mean applied. Refuted: the result is `refused` with `rejected`, so FireBoard knows whether the device took it. Turn WiFi on again, watch for 5 minutes whether the target is applied late, and note it. Then turn the fan off.
 - `F-WRITE-LAG`: ask for 180 F, 185 F, and 190 F, 5 minutes apart. Confirmed: all three are `confirmed`. Refuted: one is `sent_unconfirmed` while the screen already shows the target; then ask for the status every 20 seconds, and note after how long it shows.
-- `F-WRITE-ORDER`: with 180 F in force, ask for 185 F, and call `fireboard_drive_off` from a second terminal as soon as the first one reports "Sending the target". Do it five times, with 180 F in force again before each. Confirmed: the fan is off a minute later every time. Refuted: the screen shows 185 F after an off, even once. Turn the Drive off on the device then, and use neither tool until that is understood.
+- `F-WRITE-ORDER`: with 180 F in force, ask for 185 F, and call `fireboard_drive_off` from a second terminal as soon as the first one, run with `-v`, prints `fireboard: target: 200`. Do it five times, with 180 F in force again before each. Confirmed: the fan is off a minute later every time. Refuted: the screen shows 185 F after an off, even once. Turn the Drive off on the device then, and use neither tool until that is understood.
 - `F-OFF-REARM`: with 180 F in force and the fan running, call `fireboard_drive_off`. Watch for 10 minutes with the probe under 180 F, then pull the control probe and put it back, then turn the device off and on. Confirmed: the fan never starts, and the old setpoint is not in force after any of these. Refuted: it is, after one of them; note which.
 - `F-PROGRAM`: in the FireBoard app, start a Drive Program with two steps, 180 F for 10 minutes and then 200 F. After 2 minutes ask for 190 F. Confirmed: the screen shows 190 F, and it is still in force 15 minutes later. Refuted: the program puts its own setpoint back, at once or at its next step, or the target is not taken. End with `fireboard_drive_off`, and note whether the program starts the fan again.
 - `F-WRITE-UNIT`: do this one last. The tool refuses a device set to Celsius, so this command is sent by hand. Turn the fan off, set the device to Celsius, unplug the fan, and send a setpoint of 180 with the commands below. Confirmed: the screen shows 180 C. Refuted: it shows 82 C, so a setpoint is always in Fahrenheit. Send it again with a setpoint of 0, see that the screen shows the Drive as off, set the device back to Fahrenheit, and only then plug the fan in.
+
+Run these from `~/fireboard-raw`, so that `auth.txt` is never made in the checkout.
 
 ```sh
 # UUID: the device's uuid in the devices.json saved in step 1. The token stays out of the process list.
@@ -59,6 +179,10 @@ curl -sS -H @auth.txt -H 'Content-Type: application/json' \
   "https://fireboard.io/api/v1/devices/$UUID/mq.json"
 rm auth.txt
 ```
+
+Also write down what `mq.json` answered to that command: add `-i` to see the status line with the body. A 2xx with
+`{}` is what the simulator answers. The server reads only the status, so another body changes nothing, but a status
+other than 2xx for a command that the device took is a finding for `F-WRITE-ACK`.
 
 When all of these pass, take "Experimental" out of the two descriptions in `src/fireboard_mcp/toolsets/drive.py`, and out
 of the README.
@@ -73,11 +197,75 @@ target of 180 F in force, water under that, and the fan running.
 
 ## 5. What counts toward the call limit
 
-- `F-LIMIT-ALL`: with nothing else calling, make 17 calls in 5 minutes, one of them a login and one a write. The 18th gets a 429.
-- `F-LIMIT-APP`: use the FireBoard app on the same network for 5 minutes, then make 17 calls. None of them gets a 429.
-- `F-BLOCK`: after a 429, make one call each minute, and note when one is accepted. Repeat with no calls for 5 minutes, and compare.
+This step goes over the limit on purpose, so FireBoard refuses your network for a while. Nothing is lit, the Drive is
+off, and nothing may depend on this server or the app during it. Every `curl` here is uncounted by the server, so wait
+10 minutes before using the server again.
+
+With `UUID` from step 1 and 10 quiet minutes behind you:
+
+```sh
+cd ~/fireboard-raw
+mcp-server-fireboard login   # call 1; it stores a new token, so auth.txt is made after it
+umask 077
+printf 'Authorization: Token %s\n' "$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/mcp-server-fireboard/token")" > auth.txt
+curl -sS -o /dev/null -w '%{http_code}\n' -H @auth.txt -H 'Content-Type: application/json' \
+  -d '{"topic": "device", "payload": {"request_type": "control", "t": "fan", "setpoint": "0"}}' \
+  "https://fireboard.io/api/v1/devices/$UUID/mq.json"   # call 2, a write: off
+for n in $(seq 3 20); do
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -H @auth.txt https://fireboard.io/api/v1/devices.json)
+  echo "$n $code"
+  [ "$code" = 429 ] && break
+done
+```
+
+Remove `auth.txt` when the step is done.
+
+- `F-LIMIT-ALL`: with nothing else calling, make 17 calls in 5 minutes, one of them a login and one a write. The 18th gets a 429. Refuted: the first 429 is call 19 or 20, so a login or a write is free, or there is none. Note which call it was. It is also refuted, the other way, when a 429 comes before call 18: then something else uses the limit, or the limit is lower.
+- `F-LIMIT-APP`: use the FireBoard app on the same network for 5 minutes, then make 17 calls. None of them gets a 429. Refuted: one does, so the app shares the limit, the default `FIREBOARD_CALL_BUDGET` is too high, and the README has to say so. Wait 10 minutes before this item, and run only the loop above, as `seq 1 17`.
+- `F-BLOCK`: after a 429, make one call each minute, and note when one is accepted. Repeat with no calls for 5 minutes, and compare. Confirmed: with a call each minute the 429s go on longer than with silence. Refuted: a call is accepted at about the same time either way; write down both times.
 
 ## 6. Bluetooth
+
+This step only gathers data. No Bluetooth code exists, and nothing is settled or changed by it. It needs a Linux
+machine with BlueZ near the device, with the FireBoard app closed on every phone. Raw captures hold the device's
+Bluetooth address and maybe its name and network, so keep them in `~/fireboard-raw` and share only what you have read
+and edited. Do not use `write` on any characteristic.
+
+In one terminal, record everything on the air (root is needed):
+
+```sh
+sudo btmon -w ~/fireboard-raw/ble.btsnoop
+```
+
+In another, find the device and connect. `AA:BB:CC:DD:EE:FF` stands for its address:
+
+```sh
+bluetoothctl --timeout 30 scan le
+bluetoothctl
+```
+
+At the `[bluetoothctl]>` prompt:
+
+```text
+connect AA:BB:CC:DD:EE:FF
+info AA:BB:CC:DD:EE:FF
+menu gatt
+list-attributes AA:BB:CC:DD:EE:FF
+```
+
+- **GATT listing**: save the whole `list-attributes` output: every service, characteristic, and descriptor with its
+  UUID. For each characteristic run `select-attribute` with its path and then `attribute-info`, and note its flags. Run
+  `read` on the ones flagged `read`.
+- **Raw notifications**: for each characteristic flagged `notify`, run `select-attribute` with its path, then
+  `notify on`, watch for a minute, and run `notify off`. Meanwhile write down, with the time, what the screen shows for
+  each probe and the fan. Then move one probe from hot to cold water, and unplug and replug it, noting the times.
+- **WiFi and the Drive meanwhile**: stay connected for 10 minutes with the fan running on the table. Every few minutes
+  run `mcp-server-fireboard call get_status` in a third terminal. Note whether `data_age_seconds` stays small (WiFi
+  uploads go on), and whether the fan and the screen keep following the setpoint. Then `disconnect`, and note whether
+  anything changes.
+
+Stop `btmon` with Ctrl-C. Record in the Bluetooth issue: the listing with the address removed, which characteristic
+changed with which probe, a few sample values with what the screen showed, and the two answers above.
 
 ## Which step confirms what
 

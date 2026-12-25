@@ -64,6 +64,11 @@ can send the token elsewhere.
 call. `doctor` reports the setup, the call budget, what is unverified, and the last errors, without the token, UUIDs,
 serials, or device titles; `doctor --online` also makes one call to try FireBoard.
 
+`doctor --dump DIR` asks FireBoard for one of each documented read (up to 8 calls) and writes the answers to a new
+directory that only you can read, for bug reports and test fixtures. Field names are kept. Values are kept only for
+readings and settings: titles, labels, ids, and everything else become stand-ins, and dates are moved. Read the files
+before you share them.
+
 ## Connect a client
 
 Claude Code and Claude Desktop can start the server themselves and talk to it over stdio. Give them the full path of

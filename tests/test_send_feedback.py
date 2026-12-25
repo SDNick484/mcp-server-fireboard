@@ -19,6 +19,8 @@ from fireboard_mcp import __version__, server
 from fireboard_mcp.remote import tier_of
 from fireboard_mcp.toolsets.feedback import FEEDBACK_FILE, FEEDBACK_TOOL
 
+from .test_tools import TOOL_NAMES
+
 pytestmark = pytest.mark.anyio
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -69,7 +71,7 @@ async def test_unset_off_or_bad_switch_leaves_the_tool_out(config_dir, monkeypat
     async with Client(server.mcp) as c:
         listed = set(await tools(c))
     assert FEEDBACK_TOOL not in listed
-    assert listed == {"fireboard_get_status"}  # the always-on list is unchanged
+    assert listed == TOOL_NAMES  # the always-on list is unchanged
 
 
 async def test_on_lists_the_tool_while_the_server_runs_and_removes_it_on_stop(feedback_file, monkeypatch):

@@ -129,7 +129,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker run --rm -v "$PWD:/src:ro" python:3.12-alpine sh /src/deploy/alpine/smoke-test.sh
+      - run: docker run --rm -v "$PWD:/src:ro" alpine:3.24 sh /src/deploy/alpine/smoke-test.sh
 
   # Continuous deployment (deploy/app.toml): a real ha-deploy adopts this commit over a plain install,
   # deploys a second commit, and rolls back one that cannot start, in a container of the deploy host's

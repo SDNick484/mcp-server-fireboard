@@ -5,13 +5,15 @@
 # Or by hand: two containers from one image on one /data volume, `serve --http` (the default command) and `track`.
 # Publishing serve's port needs MCP_HTTP_BIND=0.0.0.0, which requires the Cloudflare Access settings
 # (remote.py refuses otherwise). The containers need outbound HTTPS to FireBoard and, for MQTT, the broker.
-FROM python:3.12-alpine AS builder
+# Python 3.14, not 3.12 or 3.13: on musl those end with a segmentation fault, not an error, on JSON
+# nested very deeply, which FireBoard's answers are read as (src/fireboard_mcp/api.py).
+FROM python:3.14-alpine AS builder
 RUN apk add --no-cache build-base linux-headers
 WORKDIR /build
 COPY . .
 RUN pip wheel --no-cache-dir --wheel-dir=/wheels .
 
-FROM python:3.12-alpine
+FROM python:3.14-alpine
 RUN addgroup -S mcp && adduser -S -G mcp -u 10001 mcp \
     && mkdir -m 0700 /data && chown mcp:mcp /data
 COPY --from=builder /wheels /wheels

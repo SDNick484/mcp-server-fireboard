@@ -1,10 +1,11 @@
 #!/bin/sh
-# CI: install and run both services in a stock python:3.12-alpine container, against the simulator.
+# CI: install and run both services in a stock alpine:3.24 container (the deploy host's release, with its
+# own python3), against the simulator.
 # Proves the dependencies install on musl, the install layout and permissions, that OpenRC starts and
 # stops both services, that `track` waits without a token and goes on after `login` as the service user,
 # that an MCP call over HTTP works, that Access settings turn the Access check on, and that installing
 # again upgrades the code and keeps the settings, the token, and the history.
-#   docker run --rm -v "$PWD:/src:ro" python:3.12-alpine sh /src/deploy/alpine/smoke-test.sh
+#   docker run --rm -v "$PWD:/src:ro" alpine:3.24 sh /src/deploy/alpine/smoke-test.sh
 # Nothing here reaches FireBoard: FIREBOARD_API_URL is a loopback address before any service starts.
 set -eu
 

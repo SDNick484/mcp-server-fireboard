@@ -240,7 +240,7 @@ def test_release_checks_the_tag_the_changelog_and_publishes_without_a_token():
 @pytest.mark.parametrize(
     ("job", "run"),
     [
-        ("alpine", "python:3.12-alpine sh /src/deploy/alpine/smoke-test.sh"),
+        ("alpine", "alpine:3.24 sh /src/deploy/alpine/smoke-test.sh"),
         ("release", "alpine:3.24 sh /src/deploy/release/rehearse.sh"),
         ("docker", "sh deploy/docker/smoke-test.sh"),
     ],

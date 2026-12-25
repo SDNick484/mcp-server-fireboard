@@ -1,0 +1,1024 @@
+{
+  "_source": "Written by hand from docs/specs/v1.md section 3 (F-PHANTOM): 165 records past channel_count, and one repeat",
+  "payload": [
+    {
+      "uuid": "00000000-0000-0000-0000-000000000003",
+      "id": 103,
+      "title": "Backyard",
+      "model": "FBX2D",
+      "channel_count": 6,
+      "channels": [
+        {
+          "channel": 1,
+          "channel_label": "Pit",
+          "enabled": true,
+          "last_templog": {
+            "temp": 225,
+            "created": "2026-01-02T03:04:05Z",
+            "degreetype": 2
+          }
+        },
+        {
+          "channel": 1,
+          "channel_label": "Old",
+          "enabled": true,
+          "last_templog": {
+            "temp": 90,
+            "created": "2025-01-01T00:00:00Z",
+            "degreetype": 2
+          }
+        },
+        {
+          "channel": 7,
+          "channel_label": "Probe 7",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 8,
+          "channel_label": "Probe 8",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 9,
+          "channel_label": "Probe 9",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 10,
+          "channel_label": "Probe 10",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 11,
+          "channel_label": "Probe 11",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 12,
+          "channel_label": "Probe 12",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 13,
+          "channel_label": "Probe 13",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 14,
+          "channel_label": "Probe 14",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 15,
+          "channel_label": "Probe 15",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 16,
+          "channel_label": "Probe 16",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 17,
+          "channel_label": "Probe 17",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 18,
+          "channel_label": "Probe 18",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 19,
+          "channel_label": "Probe 19",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 20,
+          "channel_label": "Probe 20",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 21,
+          "channel_label": "Probe 21",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 22,
+          "channel_label": "Probe 22",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 23,
+          "channel_label": "Probe 23",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 24,
+          "channel_label": "Probe 24",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 25,
+          "channel_label": "Probe 25",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 26,
+          "channel_label": "Probe 26",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 27,
+          "channel_label": "Probe 27",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 28,
+          "channel_label": "Probe 28",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 29,
+          "channel_label": "Probe 29",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 30,
+          "channel_label": "Probe 30",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 31,
+          "channel_label": "Probe 31",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 32,
+          "channel_label": "Probe 32",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 33,
+          "channel_label": "Probe 33",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 34,
+          "channel_label": "Probe 34",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 35,
+          "channel_label": "Probe 35",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 36,
+          "channel_label": "Probe 36",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 37,
+          "channel_label": "Probe 37",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 38,
+          "channel_label": "Probe 38",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 39,
+          "channel_label": "Probe 39",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 40,
+          "channel_label": "Probe 40",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 41,
+          "channel_label": "Probe 41",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 42,
+          "channel_label": "Probe 42",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 43,
+          "channel_label": "Probe 43",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 44,
+          "channel_label": "Probe 44",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 45,
+          "channel_label": "Probe 45",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 46,
+          "channel_label": "Probe 46",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 47,
+          "channel_label": "Probe 47",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 48,
+          "channel_label": "Probe 48",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 49,
+          "channel_label": "Probe 49",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 50,
+          "channel_label": "Probe 50",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 51,
+          "channel_label": "Probe 51",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 52,
+          "channel_label": "Probe 52",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 53,
+          "channel_label": "Probe 53",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 54,
+          "channel_label": "Probe 54",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 55,
+          "channel_label": "Probe 55",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 56,
+          "channel_label": "Probe 56",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 57,
+          "channel_label": "Probe 57",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 58,
+          "channel_label": "Probe 58",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 59,
+          "channel_label": "Probe 59",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 60,
+          "channel_label": "Probe 60",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 61,
+          "channel_label": "Probe 61",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 62,
+          "channel_label": "Probe 62",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 63,
+          "channel_label": "Probe 63",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 64,
+          "channel_label": "Probe 64",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 65,
+          "channel_label": "Probe 65",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 66,
+          "channel_label": "Probe 66",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 67,
+          "channel_label": "Probe 67",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 68,
+          "channel_label": "Probe 68",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 69,
+          "channel_label": "Probe 69",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 70,
+          "channel_label": "Probe 70",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 71,
+          "channel_label": "Probe 71",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 72,
+          "channel_label": "Probe 72",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 73,
+          "channel_label": "Probe 73",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 74,
+          "channel_label": "Probe 74",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 75,
+          "channel_label": "Probe 75",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 76,
+          "channel_label": "Probe 76",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 77,
+          "channel_label": "Probe 77",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 78,
+          "channel_label": "Probe 78",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 79,
+          "channel_label": "Probe 79",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 80,
+          "channel_label": "Probe 80",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 81,
+          "channel_label": "Probe 81",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 82,
+          "channel_label": "Probe 82",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 83,
+          "channel_label": "Probe 83",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 84,
+          "channel_label": "Probe 84",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 85,
+          "channel_label": "Probe 85",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 86,
+          "channel_label": "Probe 86",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 87,
+          "channel_label": "Probe 87",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 88,
+          "channel_label": "Probe 88",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 89,
+          "channel_label": "Probe 89",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 90,
+          "channel_label": "Probe 90",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 91,
+          "channel_label": "Probe 91",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 92,
+          "channel_label": "Probe 92",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 93,
+          "channel_label": "Probe 93",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 94,
+          "channel_label": "Probe 94",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 95,
+          "channel_label": "Probe 95",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 96,
+          "channel_label": "Probe 96",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 97,
+          "channel_label": "Probe 97",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 98,
+          "channel_label": "Probe 98",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 99,
+          "channel_label": "Probe 99",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 100,
+          "channel_label": "Probe 100",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 101,
+          "channel_label": "Probe 101",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 102,
+          "channel_label": "Probe 102",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 103,
+          "channel_label": "Probe 103",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 104,
+          "channel_label": "Probe 104",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 105,
+          "channel_label": "Probe 105",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 106,
+          "channel_label": "Probe 106",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 107,
+          "channel_label": "Probe 107",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 108,
+          "channel_label": "Probe 108",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 109,
+          "channel_label": "Probe 109",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 110,
+          "channel_label": "Probe 110",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 111,
+          "channel_label": "Probe 111",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 112,
+          "channel_label": "Probe 112",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 113,
+          "channel_label": "Probe 113",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 114,
+          "channel_label": "Probe 114",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 115,
+          "channel_label": "Probe 115",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 116,
+          "channel_label": "Probe 116",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 117,
+          "channel_label": "Probe 117",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 118,
+          "channel_label": "Probe 118",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 119,
+          "channel_label": "Probe 119",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 120,
+          "channel_label": "Probe 120",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 121,
+          "channel_label": "Probe 121",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 122,
+          "channel_label": "Probe 122",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 123,
+          "channel_label": "Probe 123",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 124,
+          "channel_label": "Probe 124",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 125,
+          "channel_label": "Probe 125",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 126,
+          "channel_label": "Probe 126",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 127,
+          "channel_label": "Probe 127",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 128,
+          "channel_label": "Probe 128",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 129,
+          "channel_label": "Probe 129",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 130,
+          "channel_label": "Probe 130",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 131,
+          "channel_label": "Probe 131",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 132,
+          "channel_label": "Probe 132",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 133,
+          "channel_label": "Probe 133",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 134,
+          "channel_label": "Probe 134",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 135,
+          "channel_label": "Probe 135",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 136,
+          "channel_label": "Probe 136",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 137,
+          "channel_label": "Probe 137",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 138,
+          "channel_label": "Probe 138",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 139,
+          "channel_label": "Probe 139",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 140,
+          "channel_label": "Probe 140",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 141,
+          "channel_label": "Probe 141",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 142,
+          "channel_label": "Probe 142",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 143,
+          "channel_label": "Probe 143",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 144,
+          "channel_label": "Probe 144",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 145,
+          "channel_label": "Probe 145",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 146,
+          "channel_label": "Probe 146",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 147,
+          "channel_label": "Probe 147",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 148,
+          "channel_label": "Probe 148",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 149,
+          "channel_label": "Probe 149",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 150,
+          "channel_label": "Probe 150",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 151,
+          "channel_label": "Probe 151",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 152,
+          "channel_label": "Probe 152",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 153,
+          "channel_label": "Probe 153",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 154,
+          "channel_label": "Probe 154",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 155,
+          "channel_label": "Probe 155",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 156,
+          "channel_label": "Probe 156",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 157,
+          "channel_label": "Probe 157",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 158,
+          "channel_label": "Probe 158",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 159,
+          "channel_label": "Probe 159",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 160,
+          "channel_label": "Probe 160",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 161,
+          "channel_label": "Probe 161",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 162,
+          "channel_label": "Probe 162",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 163,
+          "channel_label": "Probe 163",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 164,
+          "channel_label": "Probe 164",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 165,
+          "channel_label": "Probe 165",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 166,
+          "channel_label": "Probe 166",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 167,
+          "channel_label": "Probe 167",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 168,
+          "channel_label": "Probe 168",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 169,
+          "channel_label": "Probe 169",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 170,
+          "channel_label": "Probe 170",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 171,
+          "channel_label": "Probe 171",
+          "enabled": true,
+          "last_templog": null
+        }
+      ]
+    }
+  ]
+}

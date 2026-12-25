@@ -90,6 +90,16 @@ checked.
 
 | Assumption | Confidence | Status |
 | --- | --- | --- |
+| `F-DEVICES` | medium | simulator-only |
+| `F-PHANTOM` | medium | simulator-only |
+| `F-SESSIONS` | medium | simulator-only |
+| `F-CHART` | medium | simulator-only |
+| `F-ALERT` | low | simulator-only |
+| `F-BATTERY` | low | simulator-only |
+| `F-DRIVE-EMPTY` | medium | simulator-only |
+| `F-DRIVE-SCALE` | medium | simulator-only |
+| `F-DRIVE-MODE` | low | simulator-only |
+| `F-CHART-DRIVE` | low | simulator-only |
 
 ## License
 

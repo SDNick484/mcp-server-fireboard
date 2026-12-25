@@ -1,0 +1,12 @@
+{
+  "_source": "Written by hand from docs/specs/v1.md section 3 (F-DRIVE-MODE, a string); field names the design does not give are guesses",
+  "payload": {
+    "modetype": "auto",
+    "setpoint": "225",
+    "driveper": "0.5",
+    "tiedchannel": 1,
+    "lidpaused": true,
+    "degreetype": 2,
+    "created": "2026-01-02T03:04:05Z"
+  }
+}

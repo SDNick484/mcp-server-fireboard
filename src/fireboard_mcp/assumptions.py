@@ -27,6 +27,72 @@ __all__ = ["ASSUMPTIONS", "BY_ID", "Assumption", "contradicted", "doctor_lines",
 
 ASSUMPTIONS: tuple[Assumption, ...] = (
     # One Assumption(...) after another; append new ones at the end.
+    Assumption(
+        "F-DEVICES",
+        "devices.json is a list of objects with uuid, id, title, model or model_name, channel_count, and channels[] "
+        "with channel, channel_label, enabled, and last_templog or latest_temps readings of temp, created, and "
+        "degreetype",
+        "other projects' code, by way of the design, section 3",
+        "medium",
+    ),
+    Assumption(
+        "F-PHANTOM",
+        "Channel records outside 1 to channel_count, or repeated, are leftovers and can be dropped",
+        "another project's report of 165 leftover channels",
+        "medium",
+    ),
+    Assumption(
+        "F-SESSIONS",
+        "sessions.json is a list with id, title, start_time or created, end_time (null means live), and device_ids "
+        "or devices holding numeric ids or UUIDs",
+        "other projects' code; the start time's name is a guess",
+        "medium",
+    ),
+    Assumption(
+        "F-CHART",
+        "chart.json is one object per channel with device, label, degreetype, x (Unix seconds), y, and sometimes "
+        "channel_id, which is the channel number",
+        "other projects' code; what channel_id holds is a guess",
+        "medium",
+    ),
+    Assumption(
+        "F-ALERT",
+        "A channel's alerts are a list of temp_min, temp_max, and enabled in the channel's unit, and an enabled "
+        "temp_max on a food probe is the temperature the person is waiting for",
+        "other projects' code for the shape; the meaning is our own guess",
+        "low",
+    ),
+    Assumption(
+        "F-BATTERY",
+        "last_battery_reading is a fraction or a percentage, told apart by its size",
+        "our own guess",
+        "low",
+    ),
+    Assumption(
+        "F-DRIVE-EMPTY",
+        "drivelog.json answers {} when there is no Drive, its log is stale, or possibly when the Drive is idle",
+        "another project's code",
+        "medium",
+    ),
+    Assumption(
+        "F-DRIVE-SCALE",
+        "driveper runs from 0 to 1, and a larger value is already a percentage",
+        "another project's code",
+        "medium",
+    ),
+    Assumption(
+        "F-DRIVE-MODE",
+        "modetype is a string (off, auto, or manual) in one endpoint and an integer of unknown meaning in the "
+        "other; the Drive log's other fields are setpoint, tiedchannel, lidpaused, created, and degreetype",
+        "other projects' code for the two types; the strings and the other field names are guesses",
+        "low",
+    ),
+    Assumption(
+        "F-CHART-DRIVE",
+        "With drive=1 the Drive output is a separate series with no channel_id, labeled Drive or Fan",
+        "our own guess",
+        "low",
+    ),
 )
 
 BY_ID = by_id(ASSUMPTIONS)

@@ -5,8 +5,8 @@
 # Or by hand: two containers from one image on one /data volume, `serve --http` (the default command) and `track`.
 # Publishing serve's port needs MCP_HTTP_BIND=0.0.0.0, which requires the Cloudflare Access settings
 # (remote.py refuses otherwise). The containers need outbound HTTPS to FireBoard and, for MQTT, the broker.
-# Python 3.14, not 3.12 or 3.13: on musl those end with a segmentation fault, not an error, on JSON
-# nested very deeply, which FireBoard's answers are read as (src/fireboard_mcp/api.py).
+# Python 3.14, as on Alpine 3.24, which CI installs on (deploy/alpine/smoke-test.sh). On musl, 3.12 and 3.13 crash
+# on very deeply nested JSON instead of raising an error; api.py refuses such an answer before it is parsed.
 FROM python:3.14-alpine AS builder
 RUN apk add --no-cache build-base linux-headers
 WORKDIR /build

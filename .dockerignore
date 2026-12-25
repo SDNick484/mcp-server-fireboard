@@ -1,5 +1,7 @@
 .git
 .venv
+.queue
+.worktrees
 **/__pycache__
 .pytest_cache
 .mypy_cache

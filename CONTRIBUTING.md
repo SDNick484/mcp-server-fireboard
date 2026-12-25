@@ -28,3 +28,12 @@ commit messages, or issues: use `mcp.example.com`, `192.0.2.0/24`, `user@example
 
 The version lives only in `src/fireboard_mcp/__init__.py`. Releases are the owner's: nothing here publishes or
 tags.
+
+Once, before the first release, the owner sets up PyPI trusted publishing (no token is stored): on pypi.org, add a
+pending publisher with project `mcp-server-fireboard`, owner `SDNick484`, repository `mcp-server-fireboard`,
+workflow `release.yml`, and environment `pypi`; then create the `pypi` environment in the GitHub repository's
+settings.
+
+For each release, the owner bumps `__version__`, moves the `[Unreleased]` lines of `CHANGELOG.md` under
+`## [x.y.z] - YYYY-MM-DD`, merges that, and pushes the tag `vx.y.z` on the merge commit. `release.yml` checks the tag
+against both, builds, publishes to PyPI, and makes the GitHub release.

@@ -1,0 +1,41 @@
+#!/sbin/openrc-run
+# OpenRC service for mcp-server-fireboard (Streamable HTTP), e.g. in an Alpine LXC.
+# Installed as /etc/init.d/mcp-server-fireboard by install.sh. HTTP and Cloudflare Access settings live in
+# /etc/mcp-server-fireboard/env; config.json, the token, and state.db live in /var/lib/mcp-server-fireboard
+# (the service user's own, 0700).
+
+name="mcp-server-fireboard"
+description="MCP server for FireBoard, over Streamable HTTP"
+
+# supervise-daemon restarts it if it exits (respawn_* below).
+supervisor="supervise-daemon"
+# Under ha-deploy's release mode (deploy/app.toml) the code is the release that
+# /opt/mcp-server-fireboard/current points at; after a plain install.sh it is in
+# /opt/mcp-server-fireboard itself.
+if [ -x /opt/mcp-server-fireboard/current/run.sh ]; then
+	command="/opt/mcp-server-fireboard/current/run.sh"
+else
+	command="/opt/mcp-server-fireboard/run.sh"
+fi
+command_user="mcp-fireboard:mcp-fireboard"
+directory="/var/lib/mcp-server-fireboard"
+output_log="/var/log/mcp-server-fireboard/server.log"
+error_log="/var/log/mcp-server-fireboard/server.log"
+respawn_delay=5
+respawn_max=10
+respawn_period=300
+
+# Stopping: SIGTERM, up to 15 s to shut down cleanly, then SIGKILL (OpenRC's default is SIGTERM/5).
+# Shutdown takes at most about 7 s: uvicorn's 2 s drain, then 5 s for background tasks.
+# supervise-daemon reads this at start: the restart that installs it still stops the old way.
+retry="SIGTERM/15/SIGKILL/5"
+
+depend() {
+	need net
+	after firewall
+}
+
+start_pre() {
+	checkpath --directory --mode 0750 --owner mcp-fireboard:mcp-fireboard /var/log/mcp-server-fireboard
+	checkpath --directory --mode 0700 --owner mcp-fireboard:mcp-fireboard /var/lib/mcp-server-fireboard
+}

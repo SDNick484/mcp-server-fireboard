@@ -406,6 +406,11 @@ async def drive_series(device_key: str, since: datetime) -> DriveSeries:
     """The Drive's output and lid pauses since then, from the store. Call ``history`` first: it tops this up too."""
     source = app.get_source()
     drives = await asyncio.to_thread(source.store.drive_history, device_key, since)
+    return series_of(drives, source.client.now().timestamp())
+
+
+def series_of(drives: Iterable[Drive], now: float) -> DriveSeries:
+    """The same, from the Drive's history, oldest first."""
     fan: list[tuple[float, float]] = []
     pauses: list[tuple[float, float]] = []
     opened: float | None = None
@@ -427,7 +432,6 @@ async def drive_series(device_key: str, since: datetime) -> DriveSeries:
             opened = None
         last = at
     if opened is not None:
-        now = source.client.now().timestamp()
         pauses.append((opened, now if now - last <= GAP_S else last))
     return DriveSeries(tuple(fan), tuple(pauses))
 
@@ -636,8 +640,13 @@ async def drive_state(device: Device, fetched_at: datetime) -> Drive | None:
     When the list has no log, only one observed after the list was fetched counts, so that a Drive that has gone
     quiet is never shown as it was before.
     """
-    drive = device.drive
-    stored = await _stored(lambda: app.get_source().store.latest_drive(device.key))
+    return newest_drive(
+        device.drive, await _stored(lambda: app.get_source().store.latest_drive(device.key)), fetched_at
+    )
+
+
+def newest_drive(drive: Drive | None, stored: Drive | None, fetched_at: datetime) -> Drive | None:
+    """The same, from the log in a device list fetched at that time and the store's latest."""
     if stored is None or stored.observed_at is None:
         return drive
     if drive is None:

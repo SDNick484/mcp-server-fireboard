@@ -153,3 +153,20 @@ jobs:
       - run: |
           version=$(python3 -c 'import re, pathlib; print(re.search(r"__version__ = \"(.+)\"", pathlib.Path("src/fireboard_mcp/__init__.py").read_text())[1])')
           sh deploy/docker/smoke-test.sh mcp-server-fireboard "$version"
+
+  # The Home Assistant tests again, on a real broker, so that a quirk of the package's small one can neither hide a bug
+  # nor fake one. The tests start and stop mosquitto themselves, to restart it in the middle of one. They skip nothing:
+  # with MQTT_TEST_BROKER set, a mosquitto that is missing or does not start fails them.
+  mqtt-mosquitto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update && sudo apt-get install -y mosquitto
+      - run: pip install -e ".[dev]"
+      - run: pytest tests/test_ha.py
+        env:
+          MQTT_TEST_BROKER: mosquitto

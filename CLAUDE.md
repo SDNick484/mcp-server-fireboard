@@ -39,6 +39,11 @@ One bullet per file or area, so a task adds its own line and touches no other.
 - `src/fireboard_mcp/track.py`: the `track` command, the only routine poller: `Tracker.step` makes what is due and returns
   the wait, and `run` adds the signals. Its docstring has the claim rules and where MQTT plugs in (`Listener`). Tests
   move a virtual clock by what `step` returns
+- `src/fireboard_mcp/ha.py`: Home Assistant over MQTT, the `Listener` that `track.run` starts when a broker is set. Publish
+  only: no subscription and no command topic. Its docstring has the topics and when an old one is cleared
+- `src/fireboard_mcp/live.py`: the live cook's rules that `toolsets/cook.py` and `ha.py` share: target, finish, problems
+- `src/fireboard_mcp/sim/broker.py`: a small MQTT broker for tests. `tests/test_ha.py` runs on it, and on real mosquitto with
+  `MQTT_TEST_BROKER=mosquitto`, as CI's `mqtt-mosquitto` job does
 - `src/fireboard_mcp/toolsets/feedback.py`: `fireboard_send_feedback`, listed only with `FIREBOARD_FEEDBACK=on`; `register` in the lifespan, `unregister` on stop
 - `src/fireboard_mcp/config.py`: `Settings` from `FIREBOARD_*`, `config.json`, and the token file; `Cooker`
   profiles and `COOKER_TYPES`. A bad value is a sentence in `Settings.problems`. `api_url` is None after a bad

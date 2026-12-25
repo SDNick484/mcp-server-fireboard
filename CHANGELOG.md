@@ -22,3 +22,4 @@
 - `fireboard_set_drive_target` and `fireboard_drive_off`, experimental and off by default: they refuse rather than guess, read back what they sent, and off wins over a target change.
 - `fireboard_get_status` shows how far the last change of the Drive target got.
 - A FireBoard answer that is nested absurdly deep is an error, and no longer ends the process on Alpine with Python 3.12 or 3.13.
+- Home Assistant entities over MQTT, published by `track`: probes, finish times, the Drive, and problems. It only publishes.

@@ -535,8 +535,7 @@ async def silent(request: httpx2.Request) -> httpx2.Response:
     raise AssertionError
 
 
-async def test_it_stops_in_the_middle_of_a_request_and_says_that_mqtt_waits(monkeypatch, config_dir, caplog):
-    caplog.set_level(logging.INFO, "fireboard_mcp.track")
+async def test_it_stops_in_the_middle_of_a_request(monkeypatch, config_dir):
     asked = asyncio.Event()
 
     async def ask(request: httpx2.Request) -> httpx2.Response:
@@ -544,14 +543,13 @@ async def test_it_stops_in_the_middle_of_a_request_and_says_that_mqtt_waits(monk
         return await silent(request)
 
     monkeypatch.setattr(api, "open_transport", lambda: httpx2.MockTransport(ask))
-    settings = Settings(token="simulated-token", config_dir=config_dir, mqtt_url="mqtt://192.0.2.1")
+    settings = Settings(token="simulated-token", config_dir=config_dir)
     stop = asyncio.Event()
     running = asyncio.create_task(track.run(settings, stop))
     await asked.wait()
     stop.set()
     async with asyncio.timeout(2):
         await running
-    assert len([r for r in caplog.records if "does not publish to MQTT yet" in r.message]) == 1
     assert Store(config_dir / "state.db").tracker_seen() is not None
 
 

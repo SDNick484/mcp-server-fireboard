@@ -79,7 +79,9 @@ def _run_track(args: argparse.Namespace) -> None:
     from . import track
     from .config import load_settings
 
-    with contextlib.suppress(KeyboardInterrupt), asyncio.Runner() as runner:  # that is a second Ctrl-C
+    # aiomqtt needs a loop that can watch a socket, and the default one on Windows cannot.
+    loop = asyncio.SelectorEventLoop if sys.platform == "win32" else None
+    with contextlib.suppress(KeyboardInterrupt), asyncio.Runner(loop_factory=loop) as runner:  # a second Ctrl-C
         runner.run(track.run(load_settings()))
         # Python waits for every thread before it exits, and one may hang in a name lookup or on a dead disk.
         # The state file takes that: each change is one transaction.

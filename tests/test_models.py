@@ -14,7 +14,7 @@ INTERFACE = {
     models.Reading: "value unit observed_at source",
     models.Channel: "number label enabled reading alert_max",
     models.Drive: "output_percent output_raw setpoint channel mode mode_raw lid_paused observed_at",
-    models.Device: "uuid key title model numeric_id channels drive battery_percent",
+    models.Device: "uuid key title model numeric_id channels drive battery_percent channel_count",
     models.Snapshot: "devices fetched_at source problems",
     models.Session: "id title started ended device_refs",
     models.Cook: "title device_key started ended sessions",

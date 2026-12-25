@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import fireboard_mcp.toolsets.cook  # noqa: F401
 import fireboard_mcp.toolsets.cooks  # noqa: F401
+import fireboard_mcp.toolsets.drive  # noqa: F401
 import fireboard_mcp.toolsets.feedback  # noqa: F401
 import fireboard_mcp.toolsets.status  # noqa: F401
 

@@ -6,8 +6,9 @@ An [MCP](https://modelcontextprotocol.io) server for [FireBoard](https://www.fir
 FireBoard Drive fan.
 
 > **Status: being built. Nothing here has been checked on hardware.** Today the server installs, serves over
-> stdio and HTTP, logs in to FireBoard, and reports what the devices read now. It does not follow a cook or
-> control a Drive yet. The design is [docs/specs/v1.md](docs/specs/v1.md).
+> stdio and HTTP, logs in to FireBoard, reports what the devices read now, follows the live cook, and compares it
+> with past ones. It can set the Drive's target and turn the fan off, but only after you allow it, and both are
+> experimental. The design is [docs/specs/v1.md](docs/specs/v1.md).
 
 Not affiliated with FireBoard Labs.
 
@@ -117,6 +118,62 @@ The minimum can be raised and never lowered. The maximum can be set up to 350 F.
 | `fireboard_list_cooks` | Lists past and live cooks, newest first, with FireBoard's 24 hour sessions joined into one |
 | `fireboard_get_cook_history` | One cook's statistics, pit stability, and thinned series, alone or beside another cook at the same elapsed time |
 | `fireboard_send_feedback` | Off unless `FIREBOARD_FEEDBACK=on`: saves a report about a flaw in these tools on this machine, and returns a prefilled issue link for the person to read and open |
+| `fireboard_set_drive_target` | Experimental: sets the pit target that the Drive holds, within the cooker profile's limits, and reads it back |
+| `fireboard_drive_off` | Experimental: tells the Drive fan to stop, and stops a target change that is running |
+
+## The Drive tools
+
+**Experimental: no FireBoard has confirmed any of this yet.** Do not use them on a lit fire before steps 3 and 4 of
+[HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) pass on your device. Both do nothing until `FIREBOARD_ALLOW_WRITES=1`. With
+`FIREBOARD_DRY_RUN=1` as well, they go through every check and show what they would send.
+
+The server does not watch the fire. The FireBoard itself holds the temperature, so the last target stays in force when
+this server stops, and nobody turns the fan off for you.
+
+### Setting a target
+
+`fireboard_set_drive_target` needs a [cooker profile](#cooker-profiles), which decides the device and the channel of the
+pit probe. It refuses, and sends no target, when:
+
+- the target is outside the profile's minimum and maximum
+- the target is too far above the pit. The step is measured from the pit's temperature, or from the setpoint in force
+  once the pit is within 15 F of it, so let the pit catch up first. Lowering a target that the Drive is following is
+  always allowed, down to the minimum
+- the pit probe has no reading from the last 2 minutes
+- the device does not report in Fahrenheit throughout. You may ask in Celsius, and the target is converted
+- another target change is running, or there are not enough calls left for the whole sequence
+
+If the Drive follows another channel, that is changed first and read back, and the target is sent only when the Drive
+reports the right one. A Drive that reports nothing while idle cannot pass that check. Then set the channel and the
+first target of the cook on the device or in the FireBoard app.
+
+A change takes 20 to 60 seconds and 2 to 5 calls. A target is sent once and never repeated. `fireboard_get_status` shows
+how far the last change got.
+
+| Outcome | What it means |
+| --- | --- |
+| `confirmed` | The Drive reported it, in a log written after the command |
+| `sent_unconfirmed` | FireBoard accepted the command, and the Drive was not seen to apply it. Look at the device |
+| `unknown` | The answer was lost, so it may or may not have been applied. Look at the device, and turn the fan off if in doubt |
+| `dry_run` | Every check passed, and nothing was sent |
+| `refused` | It was not applied; `code` and `message` say why, and `channel_command_sent` whether the control channel may have changed |
+
+### Turning the fan off
+
+`fireboard_drive_off` needs no profile, no fresh reading, and no room in the ordinary call budget. It stops a target change
+that is running, and if that target was already on its way, off is sent once more after it.
+
+- It tells the fan to stop. It does not put the fire out: the coals stay hot, and air still gets in through the vents.
+- It goes through FireBoard's cloud. It cannot reach a device that is offline, whose fan may go on running.
+- Unless the outcome is `confirmed`, check the fan, and turn the Drive off on the device or unplug the fan.
+- With several devices it asks which one, unless fresh data shows that only one Drive is running.
+- While FireBoard is limiting calls, it can try once a minute and reads nothing back. The result says when the next
+  attempt is possible. Do not wait for it: use the device, or unplug the fan.
+
+### Automated callers
+
+By default an automated caller can turn the fan off and cannot set a target. **Adding `everyday` to
+`MCP_AUTOMATION_TIERS` lets every admitted service token set the pit target of a live fire, with no person asked.**
 
 ## Who may call what
 
@@ -131,6 +188,8 @@ tiers in `MCP_AUTOMATION_TIERS`, by default `read` and `power-off`.
 | `fireboard_list_cooks` | `read` |
 | `fireboard_get_cook_history` | `read` |
 | `fireboard_send_feedback` | `everyday` |
+| `fireboard_set_drive_target` | `everyday` |
+| `fireboard_drive_off` | `power-off` |
 
 ## Verification status
 
@@ -156,6 +215,17 @@ checked.
 | `F-DRIVE-NESTED` | low | simulator-only |
 | `F-TOKEN` | medium | simulator-only |
 | `F-CHART-LIVE` | low | simulator-only |
+| `F-WRITE-TARGET` | medium | simulator-only |
+| `F-WRITE-OFF` | medium | simulator-only |
+| `F-WRITE-CHANNEL` | medium | simulator-only |
+| `F-WRITE-ACK` | medium | simulator-only |
+| `F-WRITE-LAG` | low | simulator-only |
+| `F-WRITE-UNIT` | low | simulator-only |
+| `F-WRITE-ORDER` | low | simulator-only |
+| `F-OFF-REARM` | low | simulator-only |
+| `F-PROGRAM` | low | simulator-only |
+| `F-OFFLINE` | medium | simulator-only |
+| `F-UNPLUG` | medium | simulator-only |
 
 ## License
 

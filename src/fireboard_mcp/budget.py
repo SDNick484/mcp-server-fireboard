@@ -132,6 +132,11 @@ class Spent:
         return self._row is not None
 
     @property
+    def in_block(self) -> bool:
+        """An off that was sent during a 429 block: the one attempt of its minute."""
+        return self._in_block
+
+    @property
     def refunded(self) -> bool:
         """True once the call was given back, so it was never made."""
         return self._refunded

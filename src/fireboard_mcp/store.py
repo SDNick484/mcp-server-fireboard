@@ -23,7 +23,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import closing, contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from itertools import batched
 from pathlib import Path
@@ -148,6 +148,8 @@ class DriveChange:
     step: str
     outcome: str | None = None  # None while it runs
     at: datetime | None = None  # filled in when it is recorded
+    code: str | None = None  # why it stopped, when it did
+    channel_sent: bool = False  # a control channel command left, or may have
 
 
 _SNAPSHOT = TypeAdapter(Snapshot)
@@ -576,8 +578,23 @@ class Store:
 
     # --- the Drive: one target change at a time, and off above everything ---------------------------
 
-    def take_drive_lock(self, device_key: str) -> DriveLock | None:
-        """The lock for one target change, or None while another holds it. It expires after 150 seconds."""
+    def drive_mark(self, began: datetime) -> int:
+        """The last Drive event before a target change that began then, so that no later off is missed.
+
+        An off recorded while this waited for the file is after the mark. The order is what counts from here on.
+        """
+        with self.read() as db:
+            first = db.execute(
+                "SELECT MIN(id) FROM drive_events WHERE event = 'off' AND at BETWEEN ? AND ?",
+                (_seconds(began), self.clock()),
+            ).fetchone()[0]
+            return _last_event(db) if first is None else int(first) - 1
+
+    def take_drive_lock(self, device_key: str, mark: int | None = None) -> DriveLock | None:
+        """The lock for one target change, or None while another holds it. It expires after 150 seconds.
+
+        ``mark`` is the ``drive_mark`` of when the change began. Without it, the change begins now.
+        """
         with self.write() as db:
             now = self.clock()
             row = db.execute("SELECT acquired FROM drive_lock").fetchone()
@@ -586,8 +603,8 @@ class Store:
                 return None
             if row is not None and now < row[0] + DRIVE_LOCK_S:
                 return None
-            mark = db.execute("SELECT COALESCE(MAX(id), 0) FROM drive_events").fetchone()[0]
-            lock = DriveLock(owner=secrets.token_hex(8), device_key=device_key, mark=mark)
+            began = _last_event(db) if mark is None else mark
+            lock = DriveLock(owner=secrets.token_hex(8), device_key=device_key, mark=began)
             db.execute(
                 "INSERT OR REPLACE INTO drive_lock (id, owner, device_key, acquired) VALUES (1, ?, ?, ?)",
                 (lock.owner, device_key, now),
@@ -649,11 +666,7 @@ class Store:
                 "SELECT at, data FROM drive_events WHERE event = 'change' ORDER BY id DESC LIMIT 1"
             ).fetchone()
         change = None if row is None else _load(_CHANGE, row[1], "target change")
-        if change is None:
-            return None
-        return DriveChange(
-            change.device_key, change.cooker, change.target, change.unit, change.step, change.outcome, utc(row[0])
-        )
+        return None if change is None else replace(change, at=utc(row[0]))
 
     # --- cleaning up --------------------------------------------------------------------------------
 
@@ -711,6 +724,10 @@ def _targets(db: sqlite3.Connection, device_key: str, ended: bool) -> tuple[Targ
         Target(key, channel, value, unit, food, utc(set_at), _optional_utc(cook_started), _optional_utc(ended_at))
         for key, channel, value, unit, food, set_at, cook_started, ended_at in rows
     )
+
+
+def _last_event(db: sqlite3.Connection) -> int:
+    return int(db.execute("SELECT COALESCE(MAX(id), 0) FROM drive_events").fetchone()[0])
 
 
 def _off_since(db: sqlite3.Connection, lock: DriveLock) -> bool:

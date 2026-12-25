@@ -32,6 +32,17 @@ the token elsewhere.
 `serve` (the default) speaks MCP over stdio. `serve --http` listens on port 8722 at `/fireboard/mcp`, for use
 behind Cloudflare Access.
 
+## Try it without a fire
+
+`simulate` plays a scripted cook on a fake FireBoard cloud at `127.0.0.1`, and prints the three settings to set in
+another terminal. They include a config directory of their own, so nothing simulated reaches your state or token.
+
+```sh
+.venv/bin/mcp-server-fireboard simulate --cook stall --at rising --speed 30
+```
+
+`simulate --help` lists the cooks. It is made up: it shows how this server behaves, not how FireBoard does.
+
 ## Configuration
 
 Settings are environment variables. All but `FIREBOARD_TOKEN` and `FIREBOARD_CONFIG_DIR` can also go in

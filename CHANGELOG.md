@@ -24,3 +24,4 @@
 - A FireBoard answer that is nested absurdly deep is an error, and no longer ends the process on Alpine with Python 3.12 or 3.13.
 - Home Assistant entities over MQTT, published by `track`: probes, finish times, the Drive, and problems. It only publishes.
 - The server instructions point to `fireboard_get_cook` for a live cook, and the README is rewritten in one order, with troubleshooting, simulator examples that a test runs, and how the server follows the common MCP practices.
+- `doctor --dump DIR` records one of each documented read in a new private directory, scrubbed by an allow-list, for test fixtures. The hardware checklist has steps 1 to 6.

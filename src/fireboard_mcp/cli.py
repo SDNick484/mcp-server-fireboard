@@ -179,12 +179,20 @@ def _add_login(sub: Any, common: argparse.ArgumentParser) -> None:
     login.set_defaults(run=_run_login)
 
 
+# --- simulate -------------------------------------------------------------------------------
+def _add_simulate(sub: Any, common: argparse.ArgumentParser) -> None:
+    from .sim import command  # its arguments and what it runs live with the simulator
+
+    command.add_parser(sub, common)
+
+
 # --- main -----------------------------------------------------------------------------------
 # One command per line.
 COMMANDS: tuple[Callable[[Any, argparse.ArgumentParser], None], ...] = (
     _add_serve,
     _add_call,
     _add_login,
+    _add_simulate,
 )
 
 

@@ -11,3 +11,4 @@
 - Lenient parsers for devices, the Drive log, sessions, and charts, where one bad record never hides the others.
 - `login`: asks for the FireBoard email and password, and stores only the token.
 - The FireBoard cloud client: a fixed list of calls, each counted before it is sent. A token that FireBoard refused is not tried again until it changes.
+- `simulate`: a fake FireBoard cloud on this machine that plays scripted cooks, which the tests use too.

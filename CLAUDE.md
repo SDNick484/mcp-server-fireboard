@@ -50,6 +50,9 @@ One bullet per file or area, so a task adds its own line and touches no other.
 - `src/fireboard_mcp/assumptions.py`: `ASSUMPTIONS`, one `Assumption(...)` after another
 - `src/fireboard_mcp/cli.py`: `serve` (stdio, or `--http` on port 8722, path `/fireboard/mcp`), `call`, `login`,
   and `--version`; a new command is a function and one line in `COMMANDS`
+- `src/fireboard_mcp/sim/`: the simulated cloud (`cloud.py`, an ASGI app), its scripted cooks
+  (`cooks.py`, one line each in `COOKS`), and `simulate` (`command.py`). Tests use it in
+  process through `tests/simulated.py`; its docstring shows how
 - **Shared with the siblings. Do not edit these.** `src/fireboard_mcp/remote.py`, `logsafe.py`, `tasks.py`,
   `ratelimit.py`, `registry.py`, `lookup.py`, `tools.py`, `feedback.py`; `tests/test_remote.py`,
   `test_authorization.py`, `test_logsafe.py`, `test_tasks.py`, `test_ratelimit.py`, `test_registry.py`,

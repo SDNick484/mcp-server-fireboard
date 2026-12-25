@@ -4,5 +4,5 @@
 # present, is the tag on that commit: a label only, the commit is the pin. An
 # optional `exclude = ["remote"]` names shared modules this repo doesn't take.
 repo = "SDNick484/mcp-server-shared"
-commit = "ab33d3fa78aadd8a7c1dff578ba5e04738602c4b"
+commit = "fb9021a5bc8a479c9fc706bcf5b6f504e356d921"
 package = "fireboard_mcp"

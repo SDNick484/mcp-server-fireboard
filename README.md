@@ -82,7 +82,8 @@ rc-update add mcp-server-fireboard-track default && rc-service mcp-server-firebo
 Without the `.`, the script installs `main` from GitHub. `login` asks for your FireBoard email and password and
 stores only the token. Run every command this way, as the service user: `run.sh` refuses to run as root, so that
 root never leaves a file the services cannot read. The poller can be started before `login`; it goes on by itself
-within a minute of it.
+within a minute of it. The MCP service reads the token when it starts, so after a later `login`, run
+`rc-service mcp-server-fireboard restart`.
 
 | What | Where |
 | --- | --- |
@@ -112,7 +113,7 @@ docker compose -f deploy/docker/docker-compose.yml run --rm track login
 docker compose -f deploy/docker/docker-compose.yml up -d
 ```
 
-`serve` uses the host network and listens on loopback only.
+After a later `login`, run `docker compose -f deploy/docker/docker-compose.yml restart serve`. `serve` uses the host network and listens on loopback only.
 
 ## Configuration
 

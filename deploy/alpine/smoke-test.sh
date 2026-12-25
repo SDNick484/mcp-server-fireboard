@@ -131,6 +131,8 @@ grep -q 'working again\|the token changed' $LOGS/track.log
 [ "$(stat -c '%a %U' $STATE/state.db)" = "600 $USER_NAME" ]
 if grep -q "$(cat $STATE/token)" $LOGS/*.log; then echo "the token is in a log"; false; fi
 ok "login stored the token, and track went on by itself"
+rc-service $SERVE restart # serve reads the token when it starts
+wait_health
 
 step 'mcp over http'
 H='-H Content-Type:application/json -H Accept:application/json,text/event-stream'
@@ -184,7 +186,7 @@ $PREFIX/venv/bin/python - <<'PY'
 import sqlite3
 
 db = sqlite3.connect("/var/lib/mcp-server-fireboard/state.db")
-db.execute("INSERT INTO readings (device_key, channel, at, value) VALUES ('deadbeef', 1, 4000000000, 225.5)")
+db.execute("INSERT INTO readings (device_key, channel, at, value_f, source) VALUES ('deadbeef', 1, 4000000000, 225.5, 'cloud')")
 db.commit()
 PY
 snapshot() {
@@ -229,7 +231,7 @@ grep -q '^FIREBOARD_CALL_BUDGET=13$' $ETC/env
 [ "$(cat $STATE/token)" = fake-token-for-the-upgrade-test ]
 $PREFIX/venv/bin/python -c 'import sqlite3
 db = sqlite3.connect("/var/lib/mcp-server-fireboard/state.db")
-assert db.execute("SELECT value FROM readings WHERE device_key = ?", ("deadbeef",)).fetchone() == (225.5,)'
+assert db.execute("SELECT value_f FROM readings WHERE device_key = ?", ("deadbeef",)).fetchone() == (225.5,)'
 ok "both were restarted, and the setting, the token, and the row are still there"
 
 step 'a failed upgrade leaves the services running'

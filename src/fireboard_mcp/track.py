@@ -20,10 +20,10 @@ failed before a claim cost no call and is tried again within ``LOOK_S``. With no
 reads the token again at each look: ``login`` is then enough, and no service manager gives up on it meanwhile. Each
 kind of trouble is logged when it begins, changes, and ends.
 
-**Where MQTT plugs in (issue #11).** Implement ``Listener`` and hand it to ``Tracker`` in ``run``. It gets each new
-snapshot, each Drive state read apart from one, and each problem as it begins and ends, whoever fetched them: this
-process, a tool, or another ``track``. Its methods are called on the event loop and must return at once: put the
-message in an outbox, and let a task of its own, started and stopped in ``run`` beside the polling, deliver it.
+**Where MQTT plugs in.** With a broker set, ``run`` hands a ``Listener`` (``ha.HomeAssistant``) to ``Tracker``, and
+starts and stops its tasks beside the polling. It gets each new snapshot, each Drive state read apart from one, and
+each problem as it begins and ends, whoever fetched them: this process, a tool, or another ``track``. A listener's
+methods are called on the event loop and must return at once.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ from datetime import datetime
 from functools import partial
 from typing import Protocol
 
-from . import api, budget, reads, source, store
+from . import api, budget, ha, reads, source, store
 from .api import Spend
 from .budget import Blocked, OverBudget, Spent, limits
 from .config import MAX_CALL_BUDGET, Settings, load_settings
@@ -491,18 +491,19 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
     """Poll until ``stop``, or a signal. Then return within ``STOP_S`` seconds, whatever was going on."""
     for problem in settings.problems:
         log.warning("config: %s", problem)
-    if settings.mqtt_url is not None:
-        log.warning("track: FIREBOARD_MQTT_URL is set, but this version does not publish to MQTT yet; it only polls")
     stop = stop or asyncio.Event()
-    tracker = Tracker(CloudSource(api.connect(settings)))
+    cloud = CloudSource(api.connect(settings))
+    publisher = ha.HomeAssistant(settings, cloud.store) if settings.mqtt_url is not None else None
+    tracker = Tracker(cloud, publisher)
     with _without_repeats(), _stop_on_signals(stop):
         log.info("track: started, with a budget of %d calls in 5 minutes", settings.call_budget)
         polling = asyncio.create_task(tracker.run(), name="polling")
         stopping = asyncio.create_task(stop.wait(), name="waiting to stop")
+        publishing = () if publisher is None else publisher.start()
         try:
             await asyncio.wait({polling, stopping}, return_when=asyncio.FIRST_COMPLETED)
             if polling.done():
                 polling.result()
         finally:
             log.info("track: stopping")
-            await stop_tasks((polling, stopping), STOP_S, "polling")
+            await stop_tasks((polling, stopping, *publishing), STOP_S, "polling")

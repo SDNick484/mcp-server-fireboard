@@ -52,8 +52,87 @@ the gap from the live session's chart. It stays inside its share of the call bud
 mistake costs nothing more.
 
 It keeps running through outages, refused calls, and a refused token, and logs each of those when it begins and when it
-ends. Without a token it waits: run `login` as the same user, and it goes on by itself within a minute. Publishing to
-MQTT is not there yet. Ctrl-C or SIGTERM stops it.
+ends. Without a token it waits: run `login` as the same user, and it goes on by itself within a minute. Ctrl-C or
+SIGTERM stops it.
+
+## Home Assistant
+
+With an MQTT broker, `track` also publishes each device to Home Assistant through MQTT discovery. This costs no
+FireBoard call. Set the broker, and restart `track`:
+
+```sh
+FIREBOARD_MQTT_URL=mqtt://192.0.2.10
+FIREBOARD_MQTT_USERNAME=fireboard
+FIREBOARD_MQTT_PASSWORD_FILE=/run/secrets/mqtt-password
+```
+
+`mqtts://` uses TLS on port 8883, and always checks the certificate and the host name. For a broker with your own
+certificate authority, point `SSL_CERT_FILE` at its certificate. A password file wins over a password.
+
+| For | Entities |
+| --- | --- |
+| Each probe | temperature, target, rate, earliest and latest finish, stalled |
+| The Drive | output, setpoint, mode, lid paused |
+| Each device | battery, online, cook active, data stale, pit runaway, pit falling with the fan at maximum |
+
+- An entity's name has the probe's label. Its id does not, because labels change from cook to cook:
+  `sensor.fireboard_1a2b3c4d_probe_2_temperature` is channel 2 of the device with that key, which
+  `fireboard_get_status` shows.
+- A probe's entities appear when it is first plugged in. When it is unplugged they are unavailable, and they stay.
+- Temperatures are published in Fahrenheit, and Home Assistant converts them. It does not convert the rate, which
+  stays in degrees Fahrenheit per hour.
+- Everything is sent again each minute, and expires after 5. With `track` or the broker gone, nothing old is shown.
+- When a device leaves the account, or `FIREBOARD_MQTT_TOPIC_PREFIX` or `FIREBOARD_MQTT_DISCOVERY_PREFIX` changes,
+  what was left on the broker is removed.
+- It only publishes. Nothing in Home Assistant can change a target or the fan through it.
+
+**Run no other FireBoard cloud integration on the same network.** FireBoard's call limit is for each IP address, so a
+second one uses up the calls that this one counts on.
+
+Three automations to start from:
+
+```yaml
+- alias: Brisket reached its target
+  triggers:
+    - trigger: template
+      value_template: >
+        {{ states('sensor.fireboard_1a2b3c4d_probe_2_temperature') | float(0)
+           >= states('sensor.fireboard_1a2b3c4d_probe_2_target') | float(9999) }}
+  conditions:  # once: a probe wavers around its target
+    - "{{ this.attributes.last_triggered is none or now() - this.attributes.last_triggered > timedelta(hours=4) }}"
+  actions:
+    - action: notify.notify
+      data:
+        message: The brisket has reached its target.
+
+- alias: Pit is out of range
+  triggers:
+    - trigger: template
+      value_template: >
+        {% set pit = states('sensor.fireboard_1a2b3c4d_probe_1_temperature') %}
+        {% set setpoint = states('sensor.fireboard_1a2b3c4d_drive_setpoint') %}
+        {{ is_number(pit) and is_number(setpoint) and (pit | float - setpoint | float) | abs > 25 }}
+      for: "00:15:00"
+  actions:
+    - action: notify.notify
+      data:
+        message: The pit has been more than 25 degrees from its setpoint for 15 minutes.
+
+- alias: FireBoard data went stale
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.fireboard_1a2b3c4d_device_data_stale
+      to: ["on", unavailable]
+      for: "00:05:00"
+  conditions:
+    - "{{ not is_state('binary_sensor.fireboard_1a2b3c4d_device_cook_active', 'off') }}"
+  actions:
+    - action: notify.notify
+      data:
+        message: There has been no new FireBoard data for 5 minutes. Check the cooker.
+```
+
+The last one also fires when you switch the device off at the end of a cook, and when `track` stops.
 
 ## Try it without a fire
 

@@ -53,6 +53,7 @@ class Device:
     channels: tuple[Channel, ...]
     drive: Drive | None
     battery_percent: float | None
+    channel_count: int | None = None  # what FireBoard says; None: it did not
 
 
 @dataclass(frozen=True)

@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 from typing_extensions import TypedDict
 
-from .. import analysis, food_safety, reads, targets
+from .. import analysis, food_safety, live, reads, targets
 from ..app import get_settings, get_source, mcp
 from ..errors import FireBoardError
 from ..models import Channel, Device, Drive, Points, Snapshot
@@ -131,29 +131,6 @@ async def _blocking[T](work: Callable[[], T]) -> T:
         raise FireBoardError("state_unavailable", "The state file cannot be read or written.") from e
 
 
-def _profile_fan_max(device: Device, devices: tuple[Device, ...], channel: int) -> float:
-    for cooker in get_settings().cookers:
-        if cooker.channel != channel:
-            continue
-        if cooker.device is None:
-            if len(devices) == 1:
-                return cooker.max_fan_percent
-            continue
-        try:
-            if reads.find_devices(devices, cooker.device)[0].key == device.key:
-                return cooker.max_fan_percent
-        except FireBoardError:
-            continue
-    return 100.0
-
-
-def _cook_of(
-    device: Device, pit: reads.PitProbe | None, points: dict[int, Points], now: float
-) -> targets.CurrentCook | None:
-    numbers = {c.number for c in device.channels} | set(points)
-    return targets.current_cook(points, now, numbers - ({pit.channel} if pit else set()))
-
-
 async def _title(device: Device, cook: targets.CurrentCook) -> str | None:
     """The title of the newest stored session of this device that overlaps the cook. No call."""
     stored = await _blocking(get_source().store.sessions)
@@ -213,31 +190,22 @@ def _probe(
     now: float,
 ) -> FoodProbe:
     last = points[-1] if points else None
-    target_f: float | None = None
-    source: Literal["local", "fireboard_alert"] | None = None
-    if local is not None:
-        target_f, source = reads.to_f(local.value, local.unit), "local"
-    elif channel.alert_max is not None:
-        # ASSUMPTION F-ALERT: an enabled alert's upper limit on a food probe is what the person is waiting for.
-        high = reads.to_f(channel.alert_max.value, channel.alert_max.unit)
-        if last is None or high > last[1]:
-            target_f, source = high, "fireboard_alert"
-    eta = analysis.eta(points, target_f, pit, now)
+    food = live.food_now(channel, points, pit, local, now)
+    target_f, eta = food.target_f, food.eta
     explanation = eta.basis
     if eta.reason == "no_target":
         explanation += " Set one with fireboard_set_probe_target."
-    rate = analysis.rate(points, now)
     return {
         "channel": channel.number,
         "label": channel.label,
         "temperature": None if last is None else reads.from_f(last[1], unit),
         "age_seconds": None if last is None else max(0, int(now - last[0])),
         "target": None if target_f is None else reads.from_f(target_f, unit),
-        "target_source": source,
+        "target_source": food.target_source,
         "target_set_as": None if local is None else {"value": local.value, "unit": local.unit},
         "food": None if local is None else local.food,
-        "rate_per_hour": None if rate is None else reads.rate_from_f(rate.f_per_hour, unit),
-        "stalled": eta.reason == "stalled" or analysis.stalled(points, pit, now),
+        "rate_per_hour": None if food.rate is None else reads.rate_from_f(food.rate.f_per_hour, unit),
+        "stalled": food.stalled,
         "eta": {
             "earliest": None if eta.earliest is None else reads.iso(eta.earliest),
             "latest": None if eta.latest is None else reads.iso(eta.latest),
@@ -263,8 +231,8 @@ async def _device(device: Device, snapshot: Snapshot, freshness: reads.Freshness
     # The whole of what is kept, to find where the cook began; only the live chart can add to it.
     points = await reads.history(device.key, utc(now - KEEP_HISTORY_S))
     newest = await _blocking(lambda: store.newest_reading(device.key))
-    cook = _cook_of(device, pit, points, now)
-    of_cook = {} if cook is None else {n: [p for p in s if cook.started <= p[0] <= now] for n, s in points.items()}
+    cook = live.cook_of(device, pit, points, now)
+    of_cook = live.points_of(cook, points, now)
 
     stamp = None if newest is None else newest.timestamp()
     ended = await _blocking(lambda: targets.settle(store, device.key, cook, stamp, now))
@@ -278,22 +246,18 @@ async def _device(device: Device, snapshot: Snapshot, freshness: reads.Freshness
         if (pit is None or c.number != pit.channel) and (c.reading or of_cook.get(c.number) or c.number in local)
     ]
 
-    active = reads.drive_active(drive)
     series = await reads.drive_series(device.key, utc(now if cook is None else cook.started))
-    setpoint_f: float | None = None
-    if pit is not None and drive is not None and active and drive.setpoint and drive.channel == pit.channel:
-        setpoint_f = reads.to_f(drive.setpoint.value, drive.setpoint.unit)
-    fan_max = 100.0 if pit is None else _profile_fan_max(device, snapshot.devices, pit.channel)
-    found = analysis.problems(
-        now,
+    setpoint_f = live.held_setpoint(pit, drive)
+    found = live.problems_now(
+        device,
+        snapshot.devices,
+        get_settings().cookers,
+        pit,
+        drive,
+        pit_points=pit_points,
+        series=series,
         last_reading_at=stamp,
-        pit=pit_points if active else (),
-        setpoint_f=setpoint_f,
-        drive_active=active,
-        fan=series.fan,
-        fan_max_percent=fan_max,
-        lid_pauses=series.lid_pauses,
-        battery_percent=device.battery_percent,
+        now=now,
     )
 
     pit_out: PitOut | None = None
@@ -442,7 +406,7 @@ async def fireboard_set_probe_target(
             points: dict[int, list[tuple[float, float]]] = await _blocking(
                 lambda: store.history(found.key, utc(now - KEEP_HISTORY_S))
             )
-            cook = _cook_of(found, pit, dict(points), now)
+            cook = live.cook_of(found, pit, dict(points), now)
             # A cook that is shown as ended may give way to a new one, so the target waits to see which.
             started = utc(cook.started) if cook is not None and cook.active else None
             kept = Target(found.key, channel.number, target, unit, food, freshness.now, started)

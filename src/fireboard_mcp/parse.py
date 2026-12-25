@@ -174,6 +174,7 @@ def _device(record: dict[str, Any], uuid: str, where: str, problems: list[str], 
         channels=_channels(record, where, problems, now, source),
         drive=drive,
         battery_percent=_battery(record.get("last_battery_reading")),
+        channel_count=_channel_number(record.get("channel_count")),
     )
 
 

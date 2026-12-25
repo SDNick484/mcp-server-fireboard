@@ -24,8 +24,8 @@ One bullet per file or area, so a task adds its own line and touches no other.
 
 - `src/fireboard_mcp/__init__.py`: the version, and the only place it lives (`pyproject.toml` reads it)
 - `src/fireboard_mcp/__main__.py`: `python -m fireboard_mcp`
-- `src/fireboard_mcp/app.py`: the `MCPServer` instance `mcp`, its instructions, its lifespan (loads `Settings`;
-  nothing calls FireBoard at startup), and `get_settings()`. Tool modules import `mcp` from here
+- `src/fireboard_mcp/app.py`: the `MCPServer` instance `mcp`, its instructions, its lifespan (loads `Settings`
+  and calls `api.connect`; nothing calls FireBoard at startup), `get_settings()`, and `get_source()`. Tool modules import `mcp` from here
 - `src/fireboard_mcp/server.py`: one `import fireboard_mcp.toolsets.<area>` line per tool module, then
   `trim_tools(mcp)`
 - `src/fireboard_mcp/toolsets/status.py`: `fireboard_get_status`: configuration only, no FireBoard call
@@ -38,11 +38,16 @@ One bullet per file or area, so a task adds its own line and touches no other.
 - `src/fireboard_mcp/errors.py`: `FireBoardError(code, message)`, shown as `<code>: <sentence>`
 - `src/fireboard_mcp/store.py`: `Store`, all of `state.db`: every table (`MIGRATIONS`) and typed functions for each. It blocks: call it with `asyncio.to_thread`
 - `src/fireboard_mcp/budget.py`: `spend`, `reserve`, `block`, and `state`, after `configure(store, call_budget)`. No request is sent without a `Spent`, which is then told how it went
+- `src/fireboard_mcp/api.py`: the only code that opens a connection to FireBoard. `ALLOWED` lists every call that can be sent;
+  `connect(settings)` sets up the budget and returns the `FireBoardClient`, once in each process. A write returns a
+  `WriteOutcome`, and nothing is retried here
+- `src/fireboard_mcp/source.py`: `TemperatureSource`, and `CloudSource`, which fetches, parses, and saves to the store.
+  In a tool: `app.get_source()`, and its `.client` for the Drive
 - `src/fireboard_mcp/redaction.py`: the token and UUID rules for the shared log redactor; `install()` runs when the
   command line sets up logging, and `config.py` masks the configured token itself
 - `src/fireboard_mcp/assumptions.py`: `ASSUMPTIONS`, one `Assumption(...)` after another
-- `src/fireboard_mcp/cli.py`: `serve` (stdio, or `--http` on port 8722, path `/fireboard/mcp`), `call`, and
-  `--version`; a new command is a function and one line in `COMMANDS`
+- `src/fireboard_mcp/cli.py`: `serve` (stdio, or `--http` on port 8722, path `/fireboard/mcp`), `call`, `login`,
+  and `--version`; a new command is a function and one line in `COMMANDS`
 - **Shared with the siblings. Do not edit these.** `src/fireboard_mcp/remote.py`, `logsafe.py`, `tasks.py`,
   `ratelimit.py`, `registry.py`, `lookup.py`, `tools.py`, `feedback.py`; `tests/test_remote.py`,
   `test_authorization.py`, `test_logsafe.py`, `test_tasks.py`, `test_ratelimit.py`, `test_registry.py`,
@@ -57,6 +62,8 @@ One bullet per file or area, so a task adds its own line and touches no other.
   (`TOOL_NAMES`, annotations, tiers, and the README tool tables), `test_config.py` (settings, cooker profiles,
   and the README settings table), `test_models.py`, `test_cli.py`, `test_stdio.py`, `test_main_module.py`,
   `test_redaction.py`, `test_assumptions.py`, and `test_private_data.py`. Async tests use anyio's plugin
+- `tests/fake_cloud.py`: `FakeCloud`, which answers the client and records what it was sent. Pass its `transport` to
+  `FireBoardClient`, or put it in place of `api.open_transport`. `test_api.py` pins the allow-list
 
 ## What changes together with a tool
 

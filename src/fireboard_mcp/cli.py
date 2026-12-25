@@ -1,9 +1,10 @@
-"""Entry point: ``mcp-server-fireboard [serve|call] [--version]``.
+"""Entry point: ``mcp-server-fireboard [serve|call|login] [--version]``.
 
 serve   speak MCP: stdio by default (the client launches it), or --http for a long-lived service behind
         Cloudflare Access (remote.py). --dry-run makes Drive tools report what they would send.
 call    call one tool exactly as the model would (through an in-process MCP client, so arguments are
         validated the same way) and print the result: ``call fireboard_get_status``, ``call tools``.
+login   ask for a FireBoard email and password, and store the token that FireBoard gives for them.
 
 A new command is a function that adds its parser, and one line in ``COMMANDS``.
 """
@@ -13,10 +14,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import getpass
 import json
 import logging
 import os
 import sys
+import warnings
 from collections.abc import Callable
 from typing import Any
 
@@ -113,11 +116,75 @@ def _add_call(sub: Any, common: argparse.ArgumentParser) -> None:
     call.set_defaults(run=_run_call)
 
 
+# --- login ----------------------------------------------------------------------------------
+NO_PASSWORD = (
+    "If you sign in to FireBoard with another account, such as Google or Apple, yours may have no password. "
+    "Set one with the password reset at fireboard.io, then run login again."
+)
+
+
+def _run_login(args: argparse.Namespace) -> None:
+    _setup_logging(args, default=logging.WARNING)
+    try:
+        sys.exit(_login())
+    except (KeyboardInterrupt, EOFError):
+        print("\nCancelled. Nothing was stored.", file=sys.stderr)
+        sys.exit(130)
+
+
+def _login() -> int:
+    from . import api
+    from .config import DEFAULT_API_URL, load_settings, write_token
+    from .errors import FireBoardError
+
+    def fail(message: str) -> int:
+        print(f"{PROG}: {message}", file=sys.stderr)
+        return 1
+
+    settings = load_settings()
+    if settings.api_url is None:
+        return fail("FIREBOARD_API_URL is not usable, so nothing can be sent; unset it to use FireBoard.")
+    # Without a terminal the password would come from a pipe or a file, or be shown as it is typed.
+    if not sys.stdin.isatty():
+        return fail("login asks for a password, so it needs a terminal.")
+    if settings.api_url != DEFAULT_API_URL:
+        print(f"FIREBOARD_API_URL is set: this logs in to {settings.api_url} and not to FireBoard.")
+    email = input("FireBoard email: ").strip()
+    if not email:
+        return fail("no email was given, so nothing was sent.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            password = getpass.getpass("FireBoard password (sent once, never stored): ")
+    except getpass.GetPassWarning:
+        return fail("this terminal cannot hide a password, so none was asked for.")
+    if not password:
+        return fail(f"no password was given, so nothing was sent. {NO_PASSWORD}")
+    try:
+        token = asyncio.run(api.connect(settings).login(email, password))
+    except FireBoardError as e:
+        return fail(f"{e} {NO_PASSWORD}" if e.code == "auth_failed" else str(e))
+    try:
+        path = write_token(settings.config_dir, token)
+    except OSError as e:
+        return fail(f"logged in, but the token could not be stored in {settings.config_dir}: {e.strerror}.")
+    print(f"Logged in. The token is stored in {path}, readable only by you. Restart the server if it is running.")
+    if os.environ.get("FIREBOARD_TOKEN", "").strip():
+        print("FIREBOARD_TOKEN is also set, and it is used instead of the stored token.")
+    return 0
+
+
+def _add_login(sub: Any, common: argparse.ArgumentParser) -> None:
+    login = sub.add_parser("login", parents=[common], help="Log in to FireBoard and store the token")
+    login.set_defaults(run=_run_login)
+
+
 # --- main -----------------------------------------------------------------------------------
 # One command per line.
 COMMANDS: tuple[Callable[[Any, argparse.ArgumentParser], None], ...] = (
     _add_serve,
     _add_call,
+    _add_login,
 )
 
 

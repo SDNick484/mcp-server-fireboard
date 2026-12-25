@@ -18,6 +18,8 @@ The detailed instructions are written when the tools they exercise exist.
 - `F-CHART`: save one chart, check the field names, and see whether `channel_id` is the channel number.
 - `F-ALERT`: set an alert in the app, and find it and its unit on the channel in `devices.json`.
 - `F-BATTERY`: compare `last_battery_reading` with the battery level the app shows.
+- `F-DRIVE-NESTED`: with the Drive running, fetch `devices.json` and `drivelog.json` within a few seconds of each other, three times, a minute apart. The two `created` times are within 20 seconds of each other, and `last_drivelog` is never missing.
+- `F-TOKEN`: write down the date of the login, and keep using that token. It is wrong if a call answers `auth_failed` when nobody changed the password, logged out everywhere, or logged in again. Note how many days it lasted, and whether a second `login` ends the first token.
 
 ## 2. Unplugged probe, device off, and temperature units
 
@@ -55,3 +57,5 @@ The detailed instructions are written when the tools they exercise exist.
 | `F-DRIVE-SCALE` | 3 |
 | `F-DRIVE-MODE` | 3 |
 | `F-CHART-DRIVE` | 3 |
+| `F-DRIVE-NESTED` | 1 |
+| `F-TOKEN` | 1 |

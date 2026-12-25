@@ -34,6 +34,7 @@ One bullet per file or area, so a task adds its own line and touches no other.
   profiles and `COOKER_TYPES`. A bad value is a sentence in `Settings.problems`. `api_url` is None after a bad
   `FIREBOARD_API_URL`: make no call then
 - `src/fireboard_mcp/models.py`: the frozen dataclasses every module shares. Add to them, never rename
+- `src/fireboard_mcp/parse.py`: raw JSON to models, never raises; `device_key()`; payloads in `tests/fixtures/`
 - `src/fireboard_mcp/errors.py`: `FireBoardError(code, message)`, shown as `<code>: <sentence>`
 - `src/fireboard_mcp/redaction.py`: the token and UUID rules for the shared log redactor; `install()` runs when the
   command line sets up logging, and `config.py` masks the configured token itself

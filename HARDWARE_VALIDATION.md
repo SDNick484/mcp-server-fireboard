@@ -14,7 +14,7 @@ The detailed instructions are written when the tools they exercise exist.
 
 - `F-DEVICES`: save `devices.json` and compare its field names and time format with what `parse.py` reads.
 - `F-PHANTOM`: count the channel records, and see that those past `channel_count` or repeated are dead.
-- `F-SESSIONS`: save `sessions.json` during a cook and after it, and check the field names and what `device_ids` holds.
+- `F-SESSIONS`: save `sessions.json` during a cook and after it, and check the field names and what `device_ids` holds. Leave one cook running for over 24 hours: the first session gets an `end_time`, the second starts on the same device within 10 minutes of it, and the first one's chart holds its whole day. Compare the number of sessions in the list with the app: none is missing, however old.
 - `F-CHART`: save one chart, check the field names, and see whether `channel_id` is the channel number.
 - `F-ALERT`: set an alert in the app, and find it and its unit on the channel in `devices.json`.
 - `F-BATTERY`: compare `last_battery_reading` with the battery level the app shows.

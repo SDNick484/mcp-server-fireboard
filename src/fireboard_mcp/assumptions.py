@@ -45,7 +45,7 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "F-SESSIONS",
         "sessions.json is a list with id, title, start_time or created, end_time (null means live), and device_ids "
         "or devices holding numeric ids or UUIDs",
-        "other projects' code; the start time's name is a guess",
+        "other projects' code",
         "medium",
     ),
     Assumption(
@@ -84,7 +84,7 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "F-DRIVE-MODE",
         "modetype is a string (off, auto, or manual) in one endpoint and an integer of unknown meaning in the "
         "other; the Drive log's other fields are setpoint, tiedchannel, lidpaused, created, and degreetype",
-        "other projects' code for the two types; the strings and the other field names are guesses",
+        "other projects' code for the field names and the two types; the three strings are guesses",
         "low",
     ),
     Assumption(

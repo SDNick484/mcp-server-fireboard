@@ -72,9 +72,9 @@ async def test_an_unreadable_stored_list_is_fetched_again(run):
         assert (await on.off())["outcome"] == "confirmed"
 
 
-async def test_a_broken_state_file_does_not_stop_it(run, config_dir):
+async def test_a_broken_state_file_does_not_stop_it(run):
     async with run() as on:
-        (config_dir / "state.db").write_bytes(b"not a database, " * 100)
+        on.store.path.write_bytes(b"not a database, " * 100)
         result = await on.off()
         assert on.bodies() == [OFF]
         await on.settled()

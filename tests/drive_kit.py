@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from functools import cache, partial
+from itertools import count
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -191,6 +192,7 @@ def _empty_state() -> bytes:
 
 def preparer(monkeypatch: pytest.MonkeyPatch, config_dir: Path) -> Callable[..., On]:
     """Everything but the running server. ``cookers`` is config.json's object."""
+    started = count()
 
     def prepared(
         cook: str = "steady",
@@ -201,15 +203,20 @@ def preparer(monkeypatch: pytest.MonkeyPatch, config_dir: Path) -> Callable[...,
         dry_run: bool = False,
         **options: Any,
     ) -> On:
-        # A test may start several, each on its own clock and with an empty state file.
-        (config_dir / "state.db").write_bytes(_empty_state())
+        # A test may start several, each on its own clock and in its own directory: a thread of the one before may
+        # still be giving a call back, and must not find its state file half written. The first has ``config_dir``.
+        number = next(started)
+        home = config_dir / f"again-{number}" if number else config_dir
+        home.mkdir(mode=0o700, exist_ok=True)
+        monkeypatch.setenv("FIREBOARD_CONFIG_DIR", str(home))
+        (home / "state.db").write_bytes(_empty_state())
         sim = Simulator(cook, at=at, **options)
         on = On(sim)
         simulated.install(sim, monkeypatch)
         monkeypatch.setattr(api, "open_transport", partial(Gate, on))
         monkeypatch.setenv("FIREBOARD_ALLOW_WRITES", str(int(writes)))
         monkeypatch.setenv("FIREBOARD_DRY_RUN", str(int(dry_run)))
-        (config_dir / "config.json").write_text(json.dumps({"cookers": KETTLE if cookers is None else cookers}))
+        (home / "config.json").write_text(json.dumps({"cookers": KETTLE if cookers is None else cookers}))
 
         async def wait(seconds: float) -> None:
             on.waits.append(seconds)

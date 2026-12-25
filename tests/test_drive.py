@@ -470,11 +470,11 @@ async def test_a_block_that_begins_after_the_channel_command_means_no_target(run
         assert result["code"] == "rate_limited" and on.bodies() == [CHANNEL]
 
 
-async def test_a_state_file_that_breaks_stops_the_change(run, config_dir):
+async def test_a_state_file_that_breaks_stops_the_change(run):
     """Then no off could be seen, so nothing more is sent, and the person is told."""
 
     def damage() -> None:
-        (config_dir / "state.db").write_bytes(b"not a database, " * 100)
+        on.store.path.write_bytes(b"not a database, " * 100)
 
     async with run(cookers={}) as on:
         damage()

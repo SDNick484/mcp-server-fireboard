@@ -6,8 +6,8 @@ An [MCP](https://modelcontextprotocol.io) server for [FireBoard](https://www.fir
 FireBoard Drive fan.
 
 > **Status: being built. Nothing here has been checked on hardware.** Today the server installs, serves over
-> stdio and HTTP, logs in to FireBoard, and reports its configuration. It does not read temperatures or control a
-> Drive yet. The design is [docs/specs/v1.md](docs/specs/v1.md).
+> stdio and HTTP, logs in to FireBoard, and reports what the devices read now. It does not follow a cook or
+> control a Drive yet. The design is [docs/specs/v1.md](docs/specs/v1.md).
 
 Not affiliated with FireBoard Labs.
 
@@ -28,6 +28,10 @@ Google or Apple, set a FireBoard password first. A login counts as one of the ca
 
 FireBoard is reached directly: `HTTPS_PROXY`, `SSL_CERT_FILE`, and the like are ignored, so that no variable can send
 the token elsewhere.
+
+`check` says whether a token is configured, whether FireBoard takes it, and which devices are there. It makes one
+call. `doctor` reports the setup, the call budget, what is unverified, and the last errors, without the token, UUIDs,
+serials, or device titles; `doctor --online` also makes one call to try FireBoard.
 
 `serve` (the default) speaks MCP over stdio. `serve --http` listens on port 8722 at `/fireboard/mcp`, for use
 behind Cloudflare Access.
@@ -89,7 +93,7 @@ The minimum can be raised and never lowered. The maximum can be set up to 350 F.
 
 | Tool | What it does |
 | --- | --- |
-| `fireboard_get_status` | Says what is configured: token, writes, cooker profiles, and problems |
+| `fireboard_get_status` | Says what is set up and how the devices are now: probes, Drive, battery, and the call budget |
 | `fireboard_send_feedback` | Off unless `FIREBOARD_FEEDBACK=on`: saves a report about a flaw in these tools on this machine, and returns a prefilled issue link for the person to read and open |
 
 ## Who may call what
@@ -125,6 +129,7 @@ checked.
 | `F-CHART-DRIVE` | low | simulator-only |
 | `F-DRIVE-NESTED` | low | simulator-only |
 | `F-TOKEN` | medium | simulator-only |
+| `F-CHART-LIVE` | low | simulator-only |
 
 ## License
 

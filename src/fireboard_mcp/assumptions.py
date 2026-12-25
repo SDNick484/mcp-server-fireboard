@@ -123,6 +123,12 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "docs.fireboard.io/app/app-api/ documents no expiry",
         "medium",
     ),
+    Assumption(
+        "F-CHART-LIVE",
+        "The chart of a live session is up to date within a few minutes and holds the session from its start",
+        "our own guess; the design, section 2",
+        "low",
+    ),
 )
 
 BY_ID = by_id(ASSUMPTIONS)

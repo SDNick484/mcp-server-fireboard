@@ -81,6 +81,9 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
 )
 
 PollKind = Literal["devices", "drivelog", "sessions", "chart"]
+# The mode of a Drive entry that came from a chart: only its time and output are known, so it is history and
+# never the Drive's state.
+CHART_MODE = "chart"
 
 
 class StateUnavailable(FireBoardError):
@@ -415,8 +418,14 @@ class Store:
                 found.setdefault(channel, []).append((at, value))
         return found
 
+    def newest_reading(self, device_key: str) -> datetime | None:
+        """When the device's newest stored reading was taken."""
+        with self.read() as db:
+            row = db.execute("SELECT MAX(at) FROM readings WHERE device_key = ?", (device_key,)).fetchone()
+        return _optional_utc(row[0])
+
     def add_drive(self, device_key: str, drives: Iterable[Drive]) -> None:
-        """Add to the Drive's history. One with no time is left out."""
+        """Add to the Drive's history. One with no time is left out, as is one for a time already there."""
         for some in batched(drives, _BATCH):
             with self.write() as db:
                 _add_drive(db, device_key, some)
@@ -434,7 +443,9 @@ class Store:
     def latest_drive(self, device_key: str) -> Drive | None:
         with self.read() as db:
             row = db.execute(
-                "SELECT data FROM drive WHERE device_key = ? ORDER BY at DESC LIMIT 1", (device_key,)
+                "SELECT data FROM drive WHERE device_key = ? AND json_extract(data, '$.mode') != ?"
+                " ORDER BY at DESC LIMIT 1",
+                (device_key, CHART_MODE),
             ).fetchone()
         return None if row is None else _load(_DRIVE, row[0], "Drive reading")
 

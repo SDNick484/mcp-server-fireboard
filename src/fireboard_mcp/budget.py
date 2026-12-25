@@ -131,6 +131,11 @@ class Spent:
         """False only for an off that was sent while the ledger was broken."""
         return self._row is not None
 
+    @property
+    def refunded(self) -> bool:
+        """True once the call was given back, so it was never made."""
+        return self._refunded
+
     async def refund(self) -> None:
         """The connection never opened, so FireBoard saw no call. Never raises: at worst the call stays counted."""
         await self._report(self._budget._refund)

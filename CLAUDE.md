@@ -28,7 +28,10 @@ One bullet per file or area, so a task adds its own line and touches no other.
   and calls `api.connect`; nothing calls FireBoard at startup), `get_settings()`, and `get_source()`. Tool modules import `mcp` from here
 - `src/fireboard_mcp/server.py`: one `import fireboard_mcp.toolsets.<area>` line per tool module, then
   `trim_tools(mcp)`
-- `src/fireboard_mcp/toolsets/status.py`: `fireboard_get_status`: configuration only, no FireBoard call
+- `src/fireboard_mcp/toolsets/status.py`: `fireboard_get_status`: setup, devices, and budget; it always answers
+- `src/fireboard_mcp/reads.py`: what tools share: `current`, `history`, the envelope, name lookup for reads and for
+  writes, the pit probe, units, and `counting()`, which every tool wraps its work in
+- `src/fireboard_mcp/doctor.py`: `check` and `doctor`
 - `src/fireboard_mcp/toolsets/feedback.py`: `fireboard_send_feedback`, listed only with `FIREBOARD_FEEDBACK=on`; `register` in the lifespan, `unregister` on stop
 - `src/fireboard_mcp/config.py`: `Settings` from `FIREBOARD_*`, `config.json`, and the token file; `Cooker`
   profiles and `COOKER_TYPES`. A bad value is a sentence in `Settings.problems`. `api_url` is None after a bad
@@ -48,7 +51,7 @@ One bullet per file or area, so a task adds its own line and touches no other.
 - `src/fireboard_mcp/redaction.py`: the token and UUID rules for the shared log redactor; `install()` runs when the
   command line sets up logging, and `config.py` masks the configured token itself
 - `src/fireboard_mcp/assumptions.py`: `ASSUMPTIONS`, one `Assumption(...)` after another
-- `src/fireboard_mcp/cli.py`: `serve` (stdio, or `--http` on port 8722, path `/fireboard/mcp`), `call`, `login`,
+- `src/fireboard_mcp/cli.py`: `serve` (stdio, or `--http` on port 8722, path `/fireboard/mcp`), `call`, `login`, `check`, `doctor`,
   and `--version`; a new command is a function and one line in `COMMANDS`
 - `src/fireboard_mcp/sim/`: the simulated cloud (`cloud.py`, an ASGI app), its scripted cooks
   (`cooks.py`, one line each in `COOKS`), and `simulate` (`command.py`). Tests use it in

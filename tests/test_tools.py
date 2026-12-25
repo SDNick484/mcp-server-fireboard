@@ -21,6 +21,8 @@ pytestmark = pytest.mark.anyio
 # One name per line: each tool's task adds its own line and touches no other.
 TOOL_NAMES = {
     "fireboard_get_status",
+    "fireboard_get_cook",
+    "fireboard_set_probe_target",
 }
 
 # The one tool that is listed only with FIREBOARD_FEEDBACK=on. Not in TOOL_NAMES (the always-on list); the README

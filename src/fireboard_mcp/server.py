@@ -8,6 +8,7 @@ registered. ``mcp`` is exported at module level: the shared authorization test i
 
 from __future__ import annotations
 
+import fireboard_mcp.toolsets.cook  # noqa: F401
 import fireboard_mcp.toolsets.feedback  # noqa: F401
 import fireboard_mcp.toolsets.status  # noqa: F401
 

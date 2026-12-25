@@ -88,6 +88,7 @@ One bullet per file or area, so a task adds its own line and touches no other.
   (`TOOL_NAMES`, annotations, tiers, and the README tool tables), `test_config.py` (settings, cooker profiles,
   and the README settings table), `test_models.py`, `test_cli.py`, `test_stdio.py`, `test_main_module.py`,
   `test_redaction.py`, `test_assumptions.py`, and `test_private_data.py`. Async tests use anyio's plugin
+- `tests/test_instructions.py`: the server instructions, and every tool run as the README's `call` examples show it, on the simulator
 - `tests/drive_kit.py`: runs a target change or off against the simulator in virtual time, and can do something else (an
   off, a caller that gives up) at every point of it. `test_drive.py` and `test_drive_off.py` use it
 - `tests/fake_cloud.py`: `FakeCloud`, which answers the client and records what it was sent. Pass its `transport` to

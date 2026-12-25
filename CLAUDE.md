@@ -34,6 +34,8 @@ One bullet per file or area, so a task adds its own line and touches no other.
   profiles and `COOKER_TYPES`. A bad value is a sentence in `Settings.problems`. `api_url` is None after a bad
   `FIREBOARD_API_URL`: make no call then
 - `src/fireboard_mcp/models.py`: the frozen dataclasses every module shares. Add to them, never rename
+- `src/fireboard_mcp/analysis.py`: pure functions over `Points`, in F and Unix seconds; its numbers are at the top
+- `src/fireboard_mcp/food_safety.py`: the USDA table and, never mixed with it, the tenderness targets
 - `src/fireboard_mcp/errors.py`: `FireBoardError(code, message)`, shown as `<code>: <sentence>`
 - `src/fireboard_mcp/redaction.py`: the token and UUID rules for the shared log redactor; `install()` runs when the
   command line sets up logging, and `config.py` masks the configured token itself

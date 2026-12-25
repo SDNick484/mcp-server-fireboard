@@ -90,6 +90,9 @@ checked.
 
 | Assumption | Confidence | Status |
 | --- | --- | --- |
+| `F-LIMIT-ALL` | medium | simulator-only |
+| `F-LIMIT-APP` | low | simulator-only |
+| `F-BLOCK` | medium | simulator-only |
 
 ## License
 

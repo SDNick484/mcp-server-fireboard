@@ -35,6 +35,8 @@ One bullet per file or area, so a task adds its own line and touches no other.
   `FIREBOARD_API_URL`: make no call then
 - `src/fireboard_mcp/models.py`: the frozen dataclasses every module shares. Add to them, never rename
 - `src/fireboard_mcp/errors.py`: `FireBoardError(code, message)`, shown as `<code>: <sentence>`
+- `src/fireboard_mcp/store.py`: `Store`, all of `state.db`: every table (`MIGRATIONS`) and typed functions for each. It blocks: call it with `asyncio.to_thread`
+- `src/fireboard_mcp/budget.py`: `spend`, `reserve`, `block`, and `state`, after `configure(store, call_budget)`. No request is sent without a `Spent`, which is then told how it went
 - `src/fireboard_mcp/redaction.py`: the token and UUID rules for the shared log redactor; `install()` runs when the
   command line sets up logging, and `config.py` masks the configured token itself
 - `src/fireboard_mcp/assumptions.py`: `ASSUMPTIONS`, one `Assumption(...)` after another

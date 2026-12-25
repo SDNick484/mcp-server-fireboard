@@ -130,6 +130,66 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "our own guess; the design, section 2",
         "low",
     ),
+    Assumption(
+        "F-WRITE-TARGET",
+        "The body with t = fan and a setpoint sets the temperature that the Drive holds",
+        "other projects' code",
+        "medium",
+    ),
+    Assumption(
+        "F-WRITE-OFF",
+        "The same body with a setpoint of 0 stops the fan",
+        "other projects' code",
+        "medium",
+    ),
+    Assumption(
+        "F-WRITE-CHANNEL",
+        "The body with cc changes the channel whose probe the Drive follows, and nothing else",
+        "other projects' code",
+        "medium",
+    ),
+    Assumption(
+        "F-WRITE-ACK",
+        "A 2xx answer to a write means that FireBoard accepted it, not that the device applied it",
+        "our reading of the design, section 3: the cloud passes the command on to the device",
+        "medium",
+    ),
+    Assumption(
+        "F-WRITE-LAG",
+        "A change that the device applied shows in the Drive log within 20 seconds",
+        "our own guess, from the app's lag of about 15 seconds",
+        "low",
+    ),
+    Assumption(
+        "F-WRITE-UNIT",
+        "The device reads a setpoint in the unit it is set to",
+        "one project's code says so, and the others do not say",
+        "low",
+    ),
+    Assumption(
+        "F-OFF-REARM",
+        "After off, the old setpoint does not come back by itself",
+        "our own guess",
+        "low",
+    ),
+    Assumption(
+        "F-PROGRAM",
+        "A target sent during a Drive Program behaves as it does without one",
+        "our own guess",
+        "low",
+    ),
+    Assumption(
+        "F-OFFLINE",
+        "The fan keeps following its setpoint when WiFi drops",
+        "docs.fireboard.io/bluetooth/bluetooth-faq/: without WiFi the device still runs the fan",
+        "medium",
+    ),
+    Assumption(
+        "F-UNPLUG",
+        "Pulling the control probe while the fan is running stops the fan",
+        "docs.fireboard.io/drive/: without a probe in the control channel the fan speed is 0%",
+        "medium",
+    ),
 )
 
 BY_ID = by_id(ASSUMPTIONS)

@@ -280,6 +280,13 @@ class FireBoardClient:
         return await self._read(SESSION, "read", session=_session(session_id))
 
     # --- the three writes --------------------------------------------------------------------------
+
+    def check_ready(self) -> None:
+        """What every write needs, checked with no call and no look at the store: writes on, an address, a token."""
+        self._check_writes()
+        self._address()
+        self._token()
+
     # ``spend`` counts the call, after every check here and right before it is sent. For a target change it is
     # ``lambda: reservation.spend(guard)``; what the guard raises comes out here, and nothing was sent.
 

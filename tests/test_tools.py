@@ -25,6 +25,8 @@ TOOL_NAMES = {
     "fireboard_set_probe_target",
     "fireboard_list_cooks",
     "fireboard_get_cook_history",
+    "fireboard_set_drive_target",
+    "fireboard_drive_off",
 }
 
 # The one tool that is listed only with FIREBOARD_FEEDBACK=on. Not in TOOL_NAMES (the always-on list); the README

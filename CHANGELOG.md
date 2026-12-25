@@ -18,3 +18,5 @@
 - `fireboard_get_cook`: the live cook, worked out from readings, with targets, rates, stalls, finish ranges, pit stability, and problems.
 - `fireboard_set_probe_target`: a probe target kept by this server, with a USDA warning. It never changes FireBoard's alerts.
 - `fireboard_list_cooks` and `fireboard_get_cook_history`: past cooks, with rolled-over sessions joined, a comparison at the same elapsed time, and finished cooks fetched once and kept.
+- `fireboard_set_drive_target` and `fireboard_drive_off`, experimental and off by default: they refuse rather than guess, read back what they sent, and off wins over a target change.
+- `fireboard_get_status` shows how far the last change of the Drive target got.

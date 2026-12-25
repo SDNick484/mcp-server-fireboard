@@ -6,18 +6,19 @@ error it raises is for a device name that matches nothing, or two devices.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated, NotRequired
 
 from pydantic import Field
 from typing_extensions import TypedDict
 
-from .. import reads
+from .. import drive, reads
 from ..app import get_settings, get_source, mcp
 from ..config import Cooker
 from ..errors import FireBoardError
 from ..models import Device, Snapshot
 from ..remote import tier
-from ..store import StateUnavailable
+from ..store import DRIVE_LOCK_S, StateUnavailable
 from ..tools import READ_ONLY
 
 NOT_CONFIGURED = (
@@ -82,6 +83,22 @@ class BudgetOut(TypedDict):
     blocked_until: str | None  # FireBoard refused calls: none before this
 
 
+class LastDriveChange(TypedDict):
+    """How far the last target change got, whoever asked for it."""
+
+    cooker: str
+    device_key: str
+    target: float
+    unit: reads.Unit
+    step: str  # the step it reached: sending_target, waiting_for_target, and so on
+    outcome: str  # running, interrupted (the server stopped in the middle), or an outcome of the tool
+    code: str | None
+    channel_command_sent: bool
+    at: str
+    off_asked_at: str | None  # someone asked for off after that
+    summary: str
+
+
 class Status(reads.Envelope):
     configured: bool  # false: there is no token
     writes_enabled: bool  # FIREBOARD_ALLOW_WRITES; off by default
@@ -92,6 +109,7 @@ class Status(reads.Envelope):
     devices: list[DeviceOut]
     budget: BudgetOut | None  # None: the state file cannot be read
     cookers: list[CookerProfile]
+    last_drive_change: LastDriveChange | None  # None: there was none, or the state file cannot be read
     problems: list[str]  # what is wrong with the configuration or FireBoard's answer, one sentence each
     notes: list[str]  # what else to tell the person
     hint: NotRequired[str]  # only when nothing is configured: what to do
@@ -168,6 +186,48 @@ async def _budget() -> BudgetOut | None:
     }
 
 
+_SO_FAR = {
+    "running": "It is running now.",
+    "confirmed": "The Drive reported the target.",
+    "sent_unconfirmed": "FireBoard accepted the target, and the Drive was not seen to apply it.",
+    "refused": "The target was not applied.",
+}
+_NOT_KNOWN = "The target may or may not have been applied."
+
+
+async def _last_drive_change() -> LastDriveChange | None:
+    store = get_source().store
+    try:
+        change = await asyncio.to_thread(store.last_change)
+        off = await asyncio.to_thread(store.last_off)
+    except StateUnavailable:
+        return None
+    if change is None or change.at is None:
+        return None
+    outcome = change.outcome
+    if outcome is None:
+        age = (get_source().client.now() - change.at).total_seconds()
+        outcome = "running" if age < DRIVE_LOCK_S else "interrupted"
+    summary = _SO_FAR.get(outcome, _NOT_KNOWN)
+    if outcome == "interrupted" and drive.before_the_target(change.step):
+        summary = "It ended before the target was sent."
+    elif change.code == "superseded_by_off" and outcome == "refused":
+        summary = "Someone asked for off, so it stopped."
+    return {
+        "cooker": change.cooker,
+        "device_key": change.device_key,
+        "target": change.target,
+        "unit": change.unit,
+        "step": change.step,
+        "outcome": outcome,
+        "code": change.code,
+        "channel_command_sent": change.channel_sent,
+        "at": reads.iso(change.at),
+        "off_asked_at": reads.iso(off[0]) if off is not None and off[0] >= change.at else None,
+        "summary": summary,
+    }
+
+
 @mcp.tool(title="Get server status", annotations=READ_ONLY)
 @tier("read")
 async def fireboard_get_status(
@@ -176,7 +236,7 @@ async def fireboard_get_status(
     ] = None,
 ) -> Status:
     """Returns each FireBoard device (online, probe temperatures, pit probe, Drive fan, battery), the call budget,
-    cooker profiles, and configuration problems.
+    cooker profiles, how far the last change of the Drive target got, and configuration problems.
 
     Use it when asked "what is the pit, grill, egg, or kettle at?", "is the FireBoard on?", "is the fan or blower
     running?", or "is the FireBoard set up?"; call it first when unsure.
@@ -219,6 +279,7 @@ async def fireboard_get_status(
             "devices": devices,
             "budget": budget,
             "cookers": [_profile(c) for c in s.cookers],
+            "last_drive_change": await _last_drive_change(),
             "problems": problems,
             "notes": list(call.notes),
         }

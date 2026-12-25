@@ -55,6 +55,9 @@ One bullet per file or area, so a task adds its own line and touches no other.
   `WriteOutcome`, and nothing is retried here
 - `src/fireboard_mcp/source.py`: `TemperatureSource`, and `CloudSource`, which fetches, parses, and saves to the store.
   In a tool: `app.get_source()`, and its `.client` for the Drive
+- `src/fireboard_mcp/drive.py`: the Drive's refusals, the target change, and off; its docstring says what must never happen.
+  A new step goes in `Step` and begins with `_enter`; every call goes through `_spend`, and every wait through `wait()`
+- `src/fireboard_mcp/toolsets/drive.py`: `fireboard_set_drive_target` and `fireboard_drive_off`
 - `src/fireboard_mcp/redaction.py`: the token and UUID rules for the shared log redactor; `install()` runs when the
   command line sets up logging, and `config.py` masks the configured token itself
 - `src/fireboard_mcp/assumptions.py`: `ASSUMPTIONS`, one `Assumption(...)` after another
@@ -77,6 +80,8 @@ One bullet per file or area, so a task adds its own line and touches no other.
   (`TOOL_NAMES`, annotations, tiers, and the README tool tables), `test_config.py` (settings, cooker profiles,
   and the README settings table), `test_models.py`, `test_cli.py`, `test_stdio.py`, `test_main_module.py`,
   `test_redaction.py`, `test_assumptions.py`, and `test_private_data.py`. Async tests use anyio's plugin
+- `tests/drive_kit.py`: runs a target change or off against the simulator in virtual time, and can do something else (an
+  off, a caller that gives up) at every point of it. `test_drive.py` and `test_drive_off.py` use it
 - `tests/fake_cloud.py`: `FakeCloud`, which answers the client and records what it was sent. Pass its `transport` to
   `FireBoardClient`, or put it in place of `api.open_transport`. `test_api.py` pins the allow-list
 

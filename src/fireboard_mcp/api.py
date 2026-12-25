@@ -47,6 +47,7 @@ TIMEOUT_S = 15.0  # to connect, to send, and for each part of the answer
 READ_DEADLINE_S = 60.0  # a whole read, so that an answer in small pieces cannot go on forever
 WRITE_DEADLINE_S = 30.0  # a whole write
 MAX_BODY = 32 * 1024 * 1024
+MAX_DEPTH = 100  # lists and objects inside each other; FireBoard's answers have fewer than 10
 LOWEST_SETPOINT_F = 180  # documented as the Drive's lowest setpoint; 0 turns the fan off
 _NOTE_S = 5.0  # how long a note in the store may hold up an answer
 _ID_MAX = 2**63 - 1
@@ -240,7 +241,33 @@ def _retry_after(value: str | None, now: datetime) -> float | None:
     return max(0.0, (when - now).total_seconds())
 
 
+# --- reading an answer --------------------------------------------------------------------------
+
+# A whole string, closed or not, or one bracket. It never goes back, so a hostile body takes no longer than another.
+_NESTING = re.compile(r'"(?:[^"\\]+|\\.)*+"?|[\[\]{}]', re.DOTALL)
+
+
+def _loads(body: bytes) -> Any:
+    """``json.loads``, but too many levels are a ``ValueError``, and are found before it runs.
+
+    It calls itself for each level. On musl a thread's stack is small, and Python 3.12 and 3.13 end the whole process
+    there instead of raising ``RecursionError``.
+    """
+    text = body.decode("utf-8-sig")
+    depth = 0
+    for found in _NESTING.finditer(text):
+        if found[0] in ("[", "{"):
+            depth += 1
+            if depth > MAX_DEPTH:
+                raise ValueError("too many levels")
+        elif found[0] in ("]", "}"):
+            depth -= 1
+    return json.loads(text)
+
+
 # --- the client ---------------------------------------------------------------------------------
+
+
 class FireBoardClient:
     def __init__(
         self, settings: Settings, budget: Budget, transport: Callable[[], httpx2.AsyncBaseTransport] | None = None
@@ -367,7 +394,7 @@ class FireBoardClient:
         if not answer.ok:
             raise FireBoardError("bad_response", f"FireBoard answered {answer.status}, which was not expected.")
         try:
-            return await asyncio.to_thread(json.loads, answer.body)
+            return await asyncio.to_thread(_loads, answer.body)
         except (ValueError, RecursionError):
             raise FireBoardError("bad_response", "FireBoard's answer was not JSON.") from None
 

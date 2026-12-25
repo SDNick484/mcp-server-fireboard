@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import inspect
+import json
 import logging
 import sqlite3
 import ssl
@@ -469,6 +470,24 @@ async def test_each_error_code(client, cloud, answer, code):
         await client.devices("read")
     assert refused.value.code == code and str(refused.value).startswith(f"{code}: ")
     assert "html" not in str(refused.value)
+
+
+def test_too_many_levels_are_refused_before_the_parser_sees_them(monkeypatch):
+    """On musl with Python 3.12 or 3.13, the parser would end the process."""
+
+    def nested(levels: int, inside: bytes = b"1") -> bytes:
+        return b'{"a":[' * (levels // 2) + inside + b"]}" * (levels // 2)
+
+    assert api._loads(nested(api.MAX_DEPTH)) == json.loads(nested(api.MAX_DEPTH))
+    # Brackets in a string are no levels, also after an escaped quote, and many short lists are no deep one.
+    title = {"title": '\\" [[[[ \\\\' + "[{" * 500, "next": [[]] * 500}
+    assert api._loads(json.dumps(title).encode()) == title
+    assert api._loads(b"\xef\xbb\xbf[1]") == [1]
+
+    monkeypatch.setattr(api.json, "loads", lambda _: pytest.fail("the parser ran"))
+    for hostile in (nested(api.MAX_DEPTH + 2), b"[" * 200_000, nested(300, b'"]]]]"'), b'["]]", ' * 200):
+        with pytest.raises(ValueError, match="too many levels"):
+            api._loads(hostile)
 
 
 async def test_a_large_body_is_dropped_while_it_arrives(client, cloud, monkeypatch):

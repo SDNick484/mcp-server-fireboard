@@ -62,7 +62,8 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
     Assumption(
         "F-SESSIONS",
         "sessions.json is a list with id, title, start_time or created, end_time (null means live), and device_ids "
-        "or devices holding numeric ids or UUIDs",
+        "or devices holding numeric ids or UUIDs; at the 24 hour rollover end_time is set on the old session and the "
+        "new one, on the same device, starts within 10 minutes of it; the list holds every session and not one page",
         "other projects' code",
         "medium",
     ),

@@ -6,8 +6,8 @@ An [MCP](https://modelcontextprotocol.io) server for [FireBoard](https://www.fir
 FireBoard Drive fan.
 
 > **Status: being built. Nothing here has been checked on hardware.** Today the server installs, serves over
-> stdio and HTTP, and reports its configuration. It does not read temperatures or control a Drive yet. The
-> design is [docs/specs/v1.md](docs/specs/v1.md).
+> stdio and HTTP, logs in to FireBoard, and reports its configuration. It does not read temperatures or control a
+> Drive yet. The design is [docs/specs/v1.md](docs/specs/v1.md).
 
 Not affiliated with FireBoard Labs.
 
@@ -17,8 +17,17 @@ Not on PyPI yet. From a checkout, with Python 3.12 or newer:
 
 ```sh
 python -m venv .venv && .venv/bin/python -m pip install .
+.venv/bin/mcp-server-fireboard login
 .venv/bin/mcp-server-fireboard call get_status
 ```
+
+`login` asks for your FireBoard email and password in the terminal, sends them once to `https://fireboard.io`, and
+stores only the token it gets back, in the file `token` in the config directory (mode 0600). The password is never
+stored or logged, and no option or variable takes it. If you sign in to FireBoard with another account, such as
+Google or Apple, set a FireBoard password first. A login counts as one of the calls FireBoard allows in 5 minutes.
+
+FireBoard is reached directly: `HTTPS_PROXY`, `SSL_CERT_FILE`, and the like are ignored, so that no variable can send
+the token elsewhere.
 
 `serve` (the default) speaks MCP over stdio. `serve --http` listens on port 8722 at `/fireboard/mcp`, for use
 behind Cloudflare Access.
@@ -31,7 +40,7 @@ environment wins. A bad value is reported by `fireboard_get_status` and never st
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `FIREBOARD_TOKEN` | `none` | API token. Without it, the token file in the config directory is used |
+| `FIREBOARD_TOKEN` | `none` | API token. Without it, the token file written by `login` is used |
 | `FIREBOARD_CONFIG_DIR` | `$XDG_CONFIG_HOME/mcp-server-fireboard` | Where `config.json`, the token, and the state live |
 | `FIREBOARD_ALLOW_WRITES` | `0` | `1` lets the Drive tools send commands |
 | `FIREBOARD_DRY_RUN` | `0` | Drive tools report what they would send |
@@ -90,6 +99,21 @@ checked.
 
 | Assumption | Confidence | Status |
 | --- | --- | --- |
+| `F-LIMIT-ALL` | medium | simulator-only |
+| `F-LIMIT-APP` | low | simulator-only |
+| `F-BLOCK` | medium | simulator-only |
+| `F-DEVICES` | medium | simulator-only |
+| `F-PHANTOM` | medium | simulator-only |
+| `F-SESSIONS` | medium | simulator-only |
+| `F-CHART` | medium | simulator-only |
+| `F-ALERT` | low | simulator-only |
+| `F-BATTERY` | low | simulator-only |
+| `F-DRIVE-EMPTY` | medium | simulator-only |
+| `F-DRIVE-SCALE` | medium | simulator-only |
+| `F-DRIVE-MODE` | low | simulator-only |
+| `F-CHART-DRIVE` | low | simulator-only |
+| `F-DRIVE-NESTED` | low | simulator-only |
+| `F-TOKEN` | medium | simulator-only |
 
 ## License
 

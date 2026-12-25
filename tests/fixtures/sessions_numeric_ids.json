@@ -1,0 +1,24 @@
+{
+  "_source": "Written by hand from docs/specs/v1.md section 3 (F-SESSIONS, numeric ids); field names the design does not give are guesses",
+  "payload": [
+    {
+      "id": 11,
+      "title": "Brisket",
+      "start_time": "2026-01-02T01:00:00Z",
+      "end_time": "2026-01-02T09:00:00Z",
+      "device_ids": [
+        101,
+        "102"
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Ribs",
+      "start_time": "2026-01-02T01:00:00Z",
+      "end_time": null,
+      "device_ids": [
+        101
+      ]
+    }
+  ]
+}

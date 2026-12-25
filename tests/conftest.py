@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import pytest
 
 from fireboard_mcp import logsafe
 from fireboard_mcp.config import SETTINGS_ENV
+from fireboard_mcp.store import Store
 
 
 # Async tests use anyio's plugin (pytest.mark.anyio), not pytest-asyncio: the MCP SDK's in-process Client
@@ -45,3 +47,16 @@ def clean_settings_environment(
 @pytest.fixture
 def config_dir(clean_settings_environment: Path) -> Path:
     return clean_settings_environment
+
+
+@pytest.fixture(autouse=True)
+def store_without_fsync(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The state file is not forced to disk after each change, which is most of the time a test would take."""
+    opened = Store._open
+
+    def without_fsync(self: Store) -> sqlite3.Connection:
+        db = opened(self)
+        db.execute("PRAGMA synchronous = OFF")
+        return db
+
+    monkeypatch.setattr(Store, "_open", without_fsync)

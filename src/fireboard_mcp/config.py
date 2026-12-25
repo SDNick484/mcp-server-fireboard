@@ -20,6 +20,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -51,6 +52,7 @@ ENVIRONMENT_ONLY = (
     "FIREBOARD_CONFIG_DIR",
 )
 
+TOKEN_FILE = "token"  # in the config directory
 DEFAULT_API_URL = "https://fireboard.io"
 MIN_CALL_BUDGET = 12
 MAX_CALL_BUDGET = 15
@@ -229,7 +231,8 @@ def _prefix(raw: Any, name: str, default: str, problems: list[str]) -> str:
     return value
 
 
-def _is_loopback_url(url: str) -> bool:
+def is_loopback_url(url: str) -> bool:
+    """A plain address on this machine, with nothing after the host and port."""
     if any(c in "\\@" or c.isspace() or not c.isprintable() for c in url):
         return False
     try:
@@ -249,13 +252,35 @@ def _api_url(raw: Any, problems: list[str]) -> str | None:
     if raw is None:
         return DEFAULT_API_URL
     url = str(raw).strip()
-    if _is_loopback_url(url):
+    if is_loopback_url(url):
         return url.rstrip("/")
     problems.append(
         "FIREBOARD_API_URL accepts only a loopback address, for the simulator, so no call will be made. "
         "Unset it to use FireBoard."
     )
     return None
+
+
+def is_token(text: str) -> bool:
+    """Whether this can be sent as a token: printable ASCII with no space."""
+    return bool(text) and all("!" <= c <= "~" for c in text)
+
+
+def write_token(directory: Path, token: str) -> Path:
+    """Store the token for ``load_settings``, readable by its owner only. The old one stays until the new is whole."""
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = directory / TOKEN_FILE
+    new = directory / f".{TOKEN_FILE}.{secrets.token_hex(8)}"
+    try:
+        with open(os.open(new, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w", encoding="utf-8") as file:
+            file.write(token + "\n")
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(new, path)
+    except BaseException:
+        new.unlink(missing_ok=True)
+        raise
+    return path
 
 
 def _token(env: Mapping[str, str], data: Mapping[str, Any], directory: Path, problems: list[str]) -> str | None:
@@ -266,13 +291,13 @@ def _token(env: Mapping[str, str], data: Mapping[str, Any], directory: Path, pro
     if token is None:
         source = "The token file"
         try:
-            token = (directory / "token").read_text(encoding="utf-8").strip()
+            token = (directory / TOKEN_FILE).read_text(encoding="utf-8").strip()
         except FileNotFoundError:
             return None
         except (OSError, UnicodeDecodeError):
             problems.append("The token file could not be read.")
             return None
-    if not token or not all("!" <= c <= "~" for c in token):
+    if not is_token(token):
         problems.append(f"{source} does not hold a token, so it was ignored.")
         return None
     hide_token(token)

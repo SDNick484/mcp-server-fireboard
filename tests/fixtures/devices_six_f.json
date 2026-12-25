@@ -1,0 +1,90 @@
+{
+  "_source": "Written by hand from docs/specs/v1.md section 3 (F-DEVICES); field names the design does not give are guesses",
+  "payload": [
+    {
+      "uuid": "00000000-0000-0000-0000-000000000001",
+      "id": 101,
+      "title": "Backyard",
+      "model": "FBX2D",
+      "channel_count": 6,
+      "channels": [
+        {
+          "channel": 1,
+          "channel_label": "Pit",
+          "enabled": true,
+          "last_templog": {
+            "temp": 251.5,
+            "created": "2026-01-02T03:04:05Z",
+            "degreetype": 2
+          },
+          "alerts": [
+            {
+              "temp_min": 200,
+              "temp_max": 300,
+              "enabled": false
+            }
+          ]
+        },
+        {
+          "channel": 2,
+          "channel_label": "Brisket",
+          "enabled": true,
+          "last_templog": {
+            "temp": 154,
+            "created": "2026-01-02T03:04:05Z",
+            "degreetype": 2
+          },
+          "alerts": [
+            {
+              "temp_min": null,
+              "temp_max": 203,
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "channel": 3,
+          "channel_label": "Pork",
+          "enabled": true,
+          "last_templog": {
+            "temp": "142.5",
+            "created": "2026-01-02T03:04:05Z",
+            "degreetype": 2
+          }
+        },
+        {
+          "channel": 4,
+          "channel_label": "Probe 4",
+          "enabled": true,
+          "last_templog": null
+        },
+        {
+          "channel": 5,
+          "channel_label": "Probe 5",
+          "enabled": false,
+          "last_templog": null
+        },
+        {
+          "channel": 6,
+          "channel_label": "Probe 6",
+          "enabled": true,
+          "last_templog": {
+            "temp": 71,
+            "created": "2026-01-02T03:04:05Z",
+            "degreetype": 2
+          }
+        }
+      ],
+      "last_battery_reading": 0.82,
+      "last_drivelog": {
+        "setpoint": 250,
+        "driveper": 0.35,
+        "modetype": "auto",
+        "tiedchannel": 1,
+        "lidpaused": false,
+        "degreetype": 2,
+        "created": "2026-01-02 03:04:05 UTC"
+      }
+    }
+  ]
+}

@@ -360,7 +360,7 @@ The last one also fires when you switch the device off at the end of a cook, and
 
 ## Run it as services
 
-### Alpine, with OpenRC
+### Run it as services on Alpine
 
 `deploy/alpine/` installs two OpenRC services on an always-on Alpine machine, such as a Proxmox LXC: `serve --http`
 (`mcp-server-fireboard`) and `track` (`mcp-server-fireboard-track`). Both run as the user `mcp-fireboard`. From a

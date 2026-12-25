@@ -43,6 +43,12 @@ def get_source() -> CloudSource:
     return _source
 
 
+async def health_check() -> bool:
+    """``/healthz``: whether the server has started. No FireBoard call and no look at the store, and nothing
+    about the setup, since the route is open to anyone."""
+    return _source is not None
+
+
 @asynccontextmanager
 async def lifespan(_server: MCPServer) -> AsyncIterator[None]:
     """Load the settings at startup, and say what is wrong with them (stderr only)."""

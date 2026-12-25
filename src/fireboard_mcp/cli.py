@@ -1,10 +1,12 @@
-"""Entry point: ``mcp-server-fireboard [serve|call|login] [--version]``.
+"""Entry point: ``mcp-server-fireboard [serve|call|login|check|doctor] [--version]``.
 
 serve   speak MCP: stdio by default (the client launches it), or --http for a long-lived service behind
         Cloudflare Access (remote.py). --dry-run makes Drive tools report what they would send.
 call    call one tool exactly as the model would (through an in-process MCP client, so arguments are
         validated the same way) and print the result: ``call fireboard_get_status``, ``call tools``.
 login   ask for a FireBoard email and password, and store the token that FireBoard gives for them.
+check   say whether a token is configured, whether it works, and which devices are there (one call).
+doctor  report the setup, the budget, what is unverified, and the last errors (--online: one call too).
 
 A new command is a function that adds its parser, and one line in ``COMMANDS``.
 """
@@ -46,11 +48,12 @@ def _run_serve(args: argparse.Namespace) -> None:
     _apply_dry_run(args)
     _setup_logging(args)
     # Imported here so `--version` and argument errors don't pay for the MCP server's imports.
+    from .app import health_check
     from .server import mcp
 
     if getattr(args, "http", False):
         try:
-            remote.serve_http(mcp, remote.http_config(args))
+            remote.serve_http(mcp, remote.http_config(args), health_check=health_check)
         except remote.ConfigError as exc:
             print(f"{PROG}: {exc}", file=sys.stderr)
             sys.exit(2)
@@ -179,6 +182,36 @@ def _add_login(sub: Any, common: argparse.ArgumentParser) -> None:
     login.set_defaults(run=_run_login)
 
 
+# --- check and doctor -----------------------------------------------------------------------
+def _report(args: argparse.Namespace) -> None:
+    _setup_logging(args, default=logging.CRITICAL)  # what went wrong is in the report
+    from .config import load_settings
+    from .doctor import run_check, run_doctor
+
+    settings = load_settings()
+    work = (
+        run_check(settings)
+        if args.cmd == "check"
+        else run_doctor(settings, online=args.online, verbose=bool(args.verbose))
+    )
+    with contextlib.suppress(KeyboardInterrupt):
+        ok, lines = asyncio.run(work)
+        print("\n".join(lines))
+        sys.exit(0 if ok else 1)
+    sys.exit(130)
+
+
+def _add_check(sub: Any, common: argparse.ArgumentParser) -> None:
+    check = sub.add_parser("check", parents=[common], help="Is it configured, does the token work, what is there")
+    check.set_defaults(run=_report)
+
+
+def _add_doctor(sub: Any, common: argparse.ArgumentParser) -> None:
+    doctor = sub.add_parser("doctor", parents=[common], help="Report the setup, budget, and last errors")
+    doctor.add_argument("--online", action="store_true", help="also try FireBoard, with one call")
+    doctor.set_defaults(run=_report)
+
+
 # --- simulate -------------------------------------------------------------------------------
 def _add_simulate(sub: Any, common: argparse.ArgumentParser) -> None:
     from .sim import command  # its arguments and what it runs live with the simulator
@@ -193,6 +226,8 @@ COMMANDS: tuple[Callable[[Any, argparse.ArgumentParser], None], ...] = (
     _add_call,
     _add_login,
     _add_simulate,
+    _add_check,
+    _add_doctor,
 )
 
 

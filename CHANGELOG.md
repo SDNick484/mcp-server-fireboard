@@ -12,3 +12,5 @@
 - `login`: asks for the FireBoard email and password, and stores only the token.
 - The FireBoard cloud client: a fixed list of calls, each counted before it is sent. A token that FireBoard refused is not tried again until it changes.
 - `simulate`: a fake FireBoard cloud on this machine that plays scripted cooks, which the tests use too.
+- `fireboard_get_status` also reports the devices, probe readings, the Drive, battery, the call budget, and how old the data is.
+- `check` and `doctor`, for a person at a terminal, and a `/healthz` answer that makes no FireBoard call.

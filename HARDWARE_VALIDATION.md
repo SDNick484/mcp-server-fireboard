@@ -59,3 +59,4 @@ The detailed instructions are written when the tools they exercise exist.
 | `F-CHART-DRIVE` | 3 |
 | `F-DRIVE-NESTED` | 1 |
 | `F-TOKEN` | 1 |
+| `F-CHART-LIVE` | 1 |

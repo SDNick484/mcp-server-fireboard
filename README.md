@@ -90,6 +90,9 @@ checked.
 
 | Assumption | Confidence | Status |
 | --- | --- | --- |
+| `F-LIMIT-ALL` | medium | simulator-only |
+| `F-LIMIT-APP` | low | simulator-only |
+| `F-BLOCK` | medium | simulator-only |
 | `F-DEVICES` | medium | simulator-only |
 | `F-PHANTOM` | medium | simulator-only |
 | `F-SESSIONS` | medium | simulator-only |

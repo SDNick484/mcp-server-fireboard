@@ -32,12 +32,19 @@ The detailed instructions are written when the tools they exercise exist.
 
 ## 5. What counts toward the call limit
 
+- `F-LIMIT-ALL`: with nothing else calling, make 17 calls in 5 minutes, one of them a login and one a write. The 18th gets a 429.
+- `F-LIMIT-APP`: use the FireBoard app on the same network for 5 minutes, then make 17 calls. None of them gets a 429.
+- `F-BLOCK`: after a 429, make one call each minute, and note when one is accepted. Repeat with no calls for 5 minutes, and compare.
+
 ## 6. Bluetooth
 
 ## Which step confirms what
 
 | Assumption | Step |
 | --- | --- |
+| `F-LIMIT-ALL` | 5 |
+| `F-LIMIT-APP` | 5 |
+| `F-BLOCK` | 5 |
 | `F-DEVICES` | 1 |
 | `F-PHANTOM` | 1 |
 | `F-SESSIONS` | 1 |

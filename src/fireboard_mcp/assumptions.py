@@ -28,6 +28,24 @@ __all__ = ["ASSUMPTIONS", "BY_ID", "Assumption", "contradicted", "doctor_lines",
 ASSUMPTIONS: tuple[Assumption, ...] = (
     # One Assumption(...) after another; append new ones at the end.
     Assumption(
+        "F-LIMIT-ALL",
+        "Logins and writes count toward the limit of 17 calls in 5 minutes, like reads",
+        "docs.fireboard.io/app/app-api/ gives one limit for all calls and names no exception",
+        "medium",
+    ),
+    Assumption(
+        "F-LIMIT-APP",
+        "The FireBoard app and website on the same network do not use up the same limit",
+        "our guess: the documentation says only that the limit is per IP address",
+        "low",
+    ),
+    Assumption(
+        "F-BLOCK",
+        "A call made during a 429 block fails and makes the block longer",
+        "docs.fireboard.io/app/app-api/: calls are blocked until the request rate falls below the threshold",
+        "medium",
+    ),
+    Assumption(
         "F-DEVICES",
         "devices.json is a list of objects with uuid, id, title, model or model_name, channel_count, and channels[] "
         "with channel, channel_label, enabled, and last_templog or latest_temps readings of temp, created, and "

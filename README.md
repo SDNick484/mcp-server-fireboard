@@ -94,6 +94,8 @@ The minimum can be raised and never lowered. The maximum can be set up to 350 F.
 | Tool | What it does |
 | --- | --- |
 | `fireboard_get_status` | Says what is set up and how the devices are now: probes, Drive, battery, and the call budget |
+| `fireboard_get_cook` | The live cook: each probe's temperature, target, rate, stall, and finish range, and whether the pit is holding |
+| `fireboard_set_probe_target` | Keeps a probe's target here for finish times; FireBoard's own alerts are unchanged |
 | `fireboard_send_feedback` | Off unless `FIREBOARD_FEEDBACK=on`: saves a report about a flaw in these tools on this machine, and returns a prefilled issue link for the person to read and open |
 
 ## Who may call what
@@ -104,6 +106,8 @@ tiers in `MCP_AUTOMATION_TIERS`, by default `read` and `power-off`.
 | Tool | Tier |
 | --- | --- |
 | `fireboard_get_status` | `read` |
+| `fireboard_get_cook` | `read` |
+| `fireboard_set_probe_target` | `everyday` |
 | `fireboard_send_feedback` | `everyday` |
 
 ## Verification status

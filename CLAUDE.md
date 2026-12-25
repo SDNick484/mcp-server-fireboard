@@ -29,6 +29,8 @@ One bullet per file or area, so a task adds its own line and touches no other.
 - `src/fireboard_mcp/server.py`: one `import fireboard_mcp.toolsets.<area>` line per tool module, then
   `trim_tools(mcp)`
 - `src/fireboard_mcp/toolsets/status.py`: `fireboard_get_status`: setup, devices, and budget; it always answers
+- `src/fireboard_mcp/toolsets/cook.py`: `fireboard_get_cook` and `fireboard_set_probe_target`
+- `src/fireboard_mcp/targets.py`: `current_cook` (by readings; "cook active" is its `active`) and when a kept target binds or ends
 - `src/fireboard_mcp/reads.py`: what tools share: `current`, `history`, the envelope, name lookup for reads and for
   writes, the pit probe, units, and `counting()`, which every tool wraps its work in
 - `src/fireboard_mcp/doctor.py`: `check` and `doctor`

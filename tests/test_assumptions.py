@@ -13,11 +13,16 @@ data below, so one that stopped working fails now, not when the first real assum
 from __future__ import annotations
 
 import re
+import shlex
 from pathlib import Path
 
 import pytest
+from mcp import Client
 
+from fireboard_mcp import cli
 from fireboard_mcp.assumptions import ASSUMPTIONS, BY_ID, Assumption, contradicted, unverified
+from fireboard_mcp.config import SETTINGS_ENV
+from fireboard_mcp.server import mcp
 
 ROOT = Path(__file__).parent.parent
 ID = re.compile(r"\bF-[A-Z0-9]+(?:-[A-Z0-9]+)*\b")
@@ -101,3 +106,56 @@ def test_sample_an_id_cited_nowhere_is_found_missing(tmp_path):
     cites = tmp_path / "uses.py"
     cites.write_text("# ASSUMPTION F-X\n")
     assert {a.id for a in SAMPLE} - cited_in([cites]) == {"F-Y", "F-Z"}
+
+
+# --- the checklist a person follows -----------------------------------------------------------------
+
+
+def checklist() -> str:
+    return (ROOT / "HARDWARE_VALIDATION.md").read_text(encoding="utf-8")
+
+
+def items_by_step(text: str) -> dict[str, set[str]]:
+    """The ids that have an item, "- `F-...`: what to do", under each numbered step."""
+    found: dict[str, set[str]] = {}
+    step = None
+    for row in text.splitlines():
+        if row.startswith("## "):
+            heading = re.match(r"## (\d+)\. ", row)
+            step = heading[1] if heading else None
+        elif step:
+            found.setdefault(step, set()).update(re.findall(r"^- `(F-[A-Z0-9-]+)`:", row))
+    return found
+
+
+def test_every_assumption_has_an_item_under_the_step_that_the_table_names():
+    table = dict(re.findall(r"^\| `(F-[A-Z0-9-]+)` \| (\d) \|$", checklist(), re.M))
+    assert set(table) == set(BY_ID)
+    items = items_by_step(checklist())
+    assert [f"{a} has no item under step {step}" for a, step in table.items() if a not in items[step]] == []
+    assert [f"{a} is under step {s}" for s, found in items.items() for a in found if table[a] != s] == []
+
+
+def commands() -> list[list[str]]:
+    """Every ``mcp-server-fireboard`` command in the checklist, as arguments."""
+    text = checklist()
+    lines = [line for block in re.findall(r"```sh\n(.*?)```", text, re.S) for line in block.splitlines()]
+    lines += re.findall(r"`(mcp-server-fireboard [^`\n]+)`", re.sub(r"```.*?```", "", text, flags=re.S))
+    found = [line.partition("mcp-server-fireboard ")[2] for line in lines if line.startswith("mcp-server-fireboard ")]
+    return [shlex.split(command, comments=True) for command in found]
+
+
+@pytest.mark.anyio
+async def test_every_command_in_the_checklist_exists():
+    found = commands()
+    assert {c[0] for c in found} >= {"login", "check", "doctor", "call"}
+    async with Client(mcp) as client:
+        tools = {tool.name: tool.input_schema for tool in (await client.list_tools()).tools}
+    for command in found:
+        args = cli.build_parser().parse_args(command)  # exits when an option does not exist
+        if args.cmd == "call":
+            name = args.tool if args.tool in tools else f"fireboard_{args.tool}"
+            assert name in tools, command
+            assert {pair.partition("=")[0] for pair in args.args} <= set(tools[name].get("properties", {})), command
+    assert set(re.findall(r"(?<![\w/])fireboard_[a-z_]+[a-z]\b", checklist())) <= set(tools)
+    assert set(re.findall(r"\bFIREBOARD_[A-Z_]+[A-Z]\b", checklist())) <= set(SETTINGS_ENV)

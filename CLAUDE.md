@@ -29,6 +29,7 @@ One bullet per file or area, so a task adds its own line and touches no other.
 - `src/fireboard_mcp/server.py`: one `import fireboard_mcp.toolsets.<area>` line per tool module, then
   `trim_tools(mcp)`
 - `src/fireboard_mcp/toolsets/status.py`: `fireboard_get_status`: configuration only, no FireBoard call
+- `src/fireboard_mcp/toolsets/feedback.py`: `fireboard_send_feedback`, listed only with `FIREBOARD_FEEDBACK=on`; `register` in the lifespan, `unregister` on stop
 - `src/fireboard_mcp/config.py`: `Settings` from `FIREBOARD_*`, `config.json`, and the token file; `Cooker`
   profiles and `COOKER_TYPES`. A bad value is a sentence in `Settings.problems`. `api_url` is None after a bad
   `FIREBOARD_API_URL`: make no call then

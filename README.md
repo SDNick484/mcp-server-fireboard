@@ -70,6 +70,7 @@ The minimum can be raised and never lowered. The maximum can be set up to 350 F.
 | Tool | What it does |
 | --- | --- |
 | `fireboard_get_status` | Says what is configured: token, writes, cooker profiles, and problems |
+| `fireboard_send_feedback` | Off unless `FIREBOARD_FEEDBACK=on`: saves a report about a flaw in these tools on this machine, and returns a prefilled issue link for the person to read and open |
 
 ## Who may call what
 
@@ -79,6 +80,7 @@ tiers in `MCP_AUTOMATION_TIERS`, by default `read` and `power-off`.
 | Tool | Tier |
 | --- | --- |
 | `fireboard_get_status` | `read` |
+| `fireboard_send_feedback` | `everyday` |
 
 ## Verification status
 

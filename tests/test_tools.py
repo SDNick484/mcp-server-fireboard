@@ -23,6 +23,10 @@ TOOL_NAMES = {
     "fireboard_get_status",
 }
 
+# The one tool that is listed only with FIREBOARD_FEEDBACK=on. Not in TOOL_NAMES (the always-on list); the README
+# tables list it, and test_send_feedback.py checks it with the switch on.
+SWITCHED_TOOL = "fireboard_send_feedback"
+
 # Nothing here is costly enough to need a person's yes.
 TIERS = {"read", "power-off", "everyday"}
 README = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
@@ -119,14 +123,17 @@ def table_rows(heading: str) -> dict[str, str]:
 
 
 def test_the_readme_tool_table_is_the_tool_list():
-    assert set(table_rows("Tools")) == TOOL_NAMES
+    assert set(table_rows("Tools")) == TOOL_NAMES | {SWITCHED_TOOL}
 
 
 def test_the_readme_tier_table_has_each_tools_tier():
     rows = table_rows("Who may call what")
-    assert set(rows) == TOOL_NAMES
+    assert set(rows) == TOOL_NAMES | {SWITCHED_TOOL}
     registered = {t.name: t for t in server.mcp._tool_manager.list_tools()}
     for name, cell in rows.items():
+        if name == SWITCHED_TOOL:  # not registered at import: test_send_feedback.py checks its tier
+            assert cell == "`everyday`", cell
+            continue
         spec = tier_of(registered[name].fn)
         assert spec is not None, name
         if not callable(spec.tier):

@@ -1,0 +1,42 @@
+#!/sbin/openrc-run
+# OpenRC service for the FireBoard poller, `mcp-server-fireboard track`. Installed as
+# /etc/init.d/mcp-server-fireboard-track by install.sh, next to the MCP service. Same user, settings,
+# and state directory. Without a token it does not exit: it waits and reads the token again every
+# minute, so `login` run as the service user is enough.
+
+name="mcp-server-fireboard-track"
+description="FireBoard poller: the history, and Home Assistant over MQTT"
+
+# supervise-daemon restarts it if it exits (respawn_* below).
+supervisor="supervise-daemon"
+# Under ha-deploy's release mode (deploy/app.toml) the code is the release that
+# /opt/mcp-server-fireboard/current points at; after a plain install.sh it is in
+# /opt/mcp-server-fireboard itself.
+if [ -x /opt/mcp-server-fireboard/current/run.sh ]; then
+	command="/opt/mcp-server-fireboard/current/run.sh"
+else
+	command="/opt/mcp-server-fireboard/run.sh"
+fi
+command_args="track"
+command_user="mcp-fireboard:mcp-fireboard"
+directory="/var/lib/mcp-server-fireboard"
+output_log="/var/log/mcp-server-fireboard/track.log"
+error_log="/var/log/mcp-server-fireboard/track.log"
+respawn_delay=5
+respawn_max=10
+respawn_period=300
+
+# Stopping: SIGTERM, up to 10 s, then SIGKILL. track leaves within about 5 s: 3 s for the poll in
+# hand, and 2 s for a thread that hangs.
+# supervise-daemon reads this at start: the restart that installs it still stops the old way.
+retry="SIGTERM/10/SIGKILL/5"
+
+depend() {
+	need net
+	after firewall
+}
+
+start_pre() {
+	checkpath --directory --mode 0750 --owner mcp-fireboard:mcp-fireboard /var/log/mcp-server-fireboard
+	checkpath --directory --mode 0700 --owner mcp-fireboard:mcp-fireboard /var/lib/mcp-server-fireboard
+}

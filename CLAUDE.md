@@ -76,6 +76,9 @@ One bullet per file or area, so a task adds its own line and touches no other.
   `wheel-smoke` job)
 - `.github/workflows/ci.yml`: `test`, `wheel-smoke`, `audit`, and `shared-drift`. A new job is a whole new block
   at the end
+- `deploy/`: `alpine/` (`install.sh`, two OpenRC scripts, `run.sh`, `env.example`, and CI's `smoke-test.sh`), `docker/`,
+  `release/` (ha-deploy's build and rehearsal), and `app.toml`; `tests/test_deploy.py` pins them.
+  `.github/workflows/release.yml` publishes, on a `v*` tag only
 - `tests/`: `conftest.py` (clears `FIREBOARD_*` and gives each test its own config directory), `test_tools.py`
   (`TOOL_NAMES`, annotations, tiers, and the README tool tables), `test_config.py` (settings, cooker profiles,
   and the README settings table), `test_models.py`, `test_cli.py`, `test_stdio.py`, `test_main_module.py`,

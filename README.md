@@ -66,6 +66,55 @@ another terminal. They include a config directory of their own, so nothing simul
 
 `simulate --help` lists the cooks. It is made up: it shows how this server behaves, not how FireBoard does.
 
+## Run it as services on Alpine
+
+`deploy/alpine/` installs two OpenRC services on an always-on Alpine machine, such as a Proxmox LXC: `serve --http`
+(`mcp-server-fireboard`) and `track` (`mcp-server-fireboard-track`). Both run as the user `mcp-fireboard`. From a
+checkout, as root:
+
+```sh
+sh deploy/alpine/install.sh .
+su -s /bin/sh mcp-fireboard -c '/opt/mcp-server-fireboard/run.sh login'
+rc-update add mcp-server-fireboard default && rc-service mcp-server-fireboard start
+rc-update add mcp-server-fireboard-track default && rc-service mcp-server-fireboard-track start
+```
+
+Without the `.`, the script installs `main` from GitHub. `login` asks for your FireBoard email and password and
+stores only the token. Run every command this way, as the service user: `run.sh` refuses to run as root, so that
+root never leaves a file the services cannot read. The poller can be started before `login`; it goes on by itself
+within a minute of it. The MCP service reads the token when it starts, so after a later `login`, run
+`rc-service mcp-server-fireboard restart`.
+
+| What | Where |
+| --- | --- |
+| Settings, HTTP, Access, and MQTT | `/etc/mcp-server-fireboard/env` (`root:mcp-fireboard`, 0640) |
+| `config.json`, the token, and the history | `/var/lib/mcp-server-fireboard` (0700) |
+| Logs | `/var/log/mcp-server-fireboard/server.log` and `track.log` |
+
+Edit settings with `vim /etc/mcp-server-fireboard/env`, then restart both services. To upgrade, run `install.sh`
+again. It keeps the settings, the token, and the history, stops both services while it replaces the code, and starts
+the ones that were running.
+
+The service listens on `127.0.0.1:8722/fireboard/mcp`. To reach it from claude.ai, publish it with a Cloudflare
+Tunnel behind Cloudflare Access, and set `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `MCP_PUBLIC_HOSTS` (for example
+`mcp.example.com`), and `MCP_ALLOWED_EMAILS` in the env file. Without Access it serves only the machine it runs on,
+and refuses anything a tunnel forwards. `/healthz` and `/fireboard/mcp/healthz` answer without sign-in, with the
+version and the installed commit.
+
+`deploy/app.toml` lets [ha-deploy](https://github.com/SDNick484/ha-deploy) deploy both services from one release.
+
+### Docker
+
+`deploy/docker/` runs the two as containers from one image, on one volume:
+
+```sh
+docker compose -f deploy/docker/docker-compose.yml build
+docker compose -f deploy/docker/docker-compose.yml run --rm track login
+docker compose -f deploy/docker/docker-compose.yml up -d
+```
+
+After a later `login`, run `docker compose -f deploy/docker/docker-compose.yml restart serve`. `serve` uses the host network and listens on loopback only.
+
 ## Configuration
 
 Settings are environment variables. All but `FIREBOARD_TOKEN` and `FIREBOARD_CONFIG_DIR` can also go in

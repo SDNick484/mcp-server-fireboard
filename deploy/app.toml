@@ -1,0 +1,32 @@
+# What ha-deploy's release mode needs to deploy this repo on every green merge to main
+# (https://github.com/SDNick484/ha-deploy, docs/contract.md). Nothing here is host specific: the
+# health URL and the pins this file must stay inside are in the deploy host's own registry.
+# deploy/release/rehearse.sh (the CI `release` job) runs a real adopt, deploy, and rollback with it.
+schema = 1
+service_user = "mcp-fireboard"
+# The MCP server and the poller: two services from one release, restarted together.
+services = ["mcp-server-fireboard", "mcp-server-fireboard-track"]
+apk_packages = ["python3", "py3-pip"]
+# The service user's home and working directory: config.json, the token, and state.db. Small (7 days
+# of readings and the last 200 cooks), so it is snapshotted whole.
+data_dirs = ["/var/lib/mcp-server-fireboard"]
+build = ["sh", "deploy/release/build.sh"]
+health_timeout_s = 60
+# Changes to these alone don't change what runs, so they don't need a deploy.
+ignore_paths = [
+    ".dockerignore",
+    ".github",
+    "CHANGELOG.md",
+    "CLAUDE.md",
+    "CONTRIBUTING.md",
+    "HARDWARE_VALIDATION.md",
+    "README.md",
+    "deploy/docker",
+    "docs",
+    "scripts",
+    "tests",
+]
+
+[init_scripts]
+mcp-server-fireboard = "deploy/alpine/mcp-server-fireboard.initd"
+mcp-server-fireboard-track = "deploy/alpine/mcp-server-fireboard-track.initd"

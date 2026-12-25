@@ -15,6 +15,7 @@
 - `fireboard_get_status` also reports the devices, probe readings, the Drive, battery, the call budget, and how old the data is.
 - `track`: the long-running poller, which keeps the latest readings and the history inside the call budget. While it runs, `fireboard_get_status` costs no FireBoard call, also when every device is off.
 - `check` and `doctor`, for a person at a terminal, and a `/healthz` answer that makes no FireBoard call.
+- Services: an Alpine installer with two OpenRC services (`serve --http` and `track`) that upgrades without touching the settings, the token, or the history, a Docker image and compose file, a ha-deploy manifest, and a release workflow that runs only on a `v*` tag.
 - `fireboard_get_cook`: the live cook, worked out from readings, with targets, rates, stalls, finish ranges, pit stability, and problems.
 - `fireboard_set_probe_target`: a probe target kept by this server, with a USDA warning. It never changes FireBoard's alerts.
 - `fireboard_list_cooks` and `fireboard_get_cook_history`: past cooks, with rolled-over sessions joined, a comparison at the same elapsed time, and finished cooks fetched once and kept.

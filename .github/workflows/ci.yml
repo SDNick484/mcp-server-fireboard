@@ -121,3 +121,35 @@ jobs:
   # repo's own scripts/sync_shared.py, so the check is the one this repo's lock pins.
   shared-drift:
     uses: SDNick484/mcp-server-shared/.github/workflows/shared-drift.yml@5f9b824fb1ab1f5e8db1196980125355d5293a5a # v0.1.1
+
+  # The OpenRC install (deploy/alpine/smoke-test.sh): a clean install, both services, `login` as the service
+  # user against the simulator, and upgrades that keep the settings, the token, and the history.
+  alpine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker run --rm -v "$PWD:/src:ro" alpine:3.24 sh /src/deploy/alpine/smoke-test.sh
+
+  # Continuous deployment (deploy/app.toml): a real ha-deploy adopts this commit over a plain install,
+  # deploys a second commit, and rolls back one that cannot start, in a container of the deploy host's
+  # Alpine release: deploy/release/rehearse.sh. Nothing is published.
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker run --rm -v "$PWD:/src:ro" alpine:3.24 sh /src/deploy/release/rehearse.sh
+
+  # The optional container (deploy/docker/): it builds, runs as a non-root user, reports this version,
+  # `serve --http` answers /healthz, and `track` runs with no token on the same volume.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker compose -f deploy/docker/docker-compose.yml config --quiet
+      - run: docker build -f deploy/docker/Dockerfile -t mcp-server-fireboard .
+      - run: |
+          version=$(python3 -c 'import re, pathlib; print(re.search(r"__version__ = \"(.+)\"", pathlib.Path("src/fireboard_mcp/__init__.py").read_text())[1])')
+          sh deploy/docker/smoke-test.sh mcp-server-fireboard "$version"

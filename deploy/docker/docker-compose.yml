@@ -1,0 +1,35 @@
+# The MCP server and the poller on one volume, which holds the token and the history.
+# Log in once, before or after `up`: docker compose run --rm track login
+# Settings can go here as FIREBOARD_* variables, or in config.json in the volume.
+name: mcp-server-fireboard
+
+services:
+  serve:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: sdnick484/mcp-server-fireboard:latest
+    # Host network with a loopback bind, for a cloudflared on the same machine.
+    network_mode: host
+    restart: unless-stopped
+    stop_grace_period: 15s
+    volumes:
+      - fireboard-data:/data
+    environment:
+      - MCP_HTTP_BIND=127.0.0.1
+      - MCP_HTTP_PORT=8722
+
+  track:
+    image: sdnick484/mcp-server-fireboard:latest
+    command: ["track"]
+    restart: unless-stopped
+    # SIGTERM stops track within about 5 seconds.
+    stop_grace_period: 10s
+    # It listens on nothing, so the image's health check does not apply.
+    healthcheck:
+      disable: true
+    volumes:
+      - fireboard-data:/data
+
+volumes:
+  fireboard-data:

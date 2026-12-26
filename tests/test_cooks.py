@@ -141,12 +141,21 @@ async def test_the_26_hour_cook_is_one_cook_and_costs_nothing_the_second_time(on
         assert (listed["sessions"], listed["duration_minutes"], listed["saved"]) == (2, 26 * 60, False)
         first = await ask(client, HISTORY, max_points=8)
         assert (first["api_calls_used"], charts(sim), first["complete"]) == (2, 2, True)
-        assert probe(first, "Brisket")["minutes_to_target"] > 24 * 60
+        # The device is off by now, and then FireBoard gives no unit for a channel, so its alert cannot be read.
+        assert (probe(first, "Brisket")["target"], probe(first, "Brisket")["minutes_to_target"]) == (None, None)
         assert all(len(p["points"]) <= 8 for p in first["probes"])
         cooks._parts.clear()  # as after a restart: the answer comes from the store
         again = await ask(client, HISTORY, max_points=8)
     assert (again["api_calls_used"], charts(sim)) == (0, 2)
     assert again["probes"] == first["probes"] and again["stale"] is False
+
+
+async def test_a_target_reached_after_the_rollover_counts_from_the_start_of_the_cook(on):
+    on("long-cook", 25.4 * 3600)
+    async with Client(server.mcp) as client:
+        await ask(client, "fireboard_set_probe_target", probe="Brisket", target=199, unit="F")
+        brisket = probe(await ask(client, HISTORY, max_points=8), "Brisket")
+    assert brisket["target_source"] == "set_here" and 24 * 60 < brisket["minutes_to_target"] < 25.4 * 60
 
 
 async def test_part_of_a_cook_is_marked_never_saved_and_finished_by_asking_again(on):

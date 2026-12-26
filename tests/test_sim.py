@@ -188,6 +188,19 @@ async def test_the_shapes_are_the_fixtures_shapes(cook):
     assert_shaped(await get(sim, "/api/v1/sessions/1001/chart.json?drive=1"), fixture_shape("chart_"))
 
 
+async def test_an_empty_channel_and_a_session_look_as_they_did_on_a_real_device():
+    sim = Simulator("probe-unplugged")
+    sim.goto("unplugged")
+    (box,) = await get(sim, DEVICES)
+    empty, probe = box["channels"][0], box["channels"][1]
+    assert set(empty) == {"channel", "channel_label", "enabled", "alerts"} and empty["enabled"] is True
+    assert set(probe) - set(empty) == {"degreetype", "last_templog", "current_temp"}
+    assert 1 not in [t["channel"] for t in box["latest_temps"]]
+    assert box["latest_temps"] == await get(sim, f"/api/v1/devices/{U1}/temps.json")
+    (session,) = await get(sim, "/api/v1/sessions.json")
+    assert session["device_ids"] == [U1]
+
+
 # --- the cooks --------------------------------------------------------------------------------
 
 

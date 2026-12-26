@@ -6,6 +6,7 @@
       "id": 101,
       "title": "Backyard",
       "model": "FBX2D",
+      "model_name": "FireBoard 2 Drive",
       "channel_count": 6,
       "channels": [
         {

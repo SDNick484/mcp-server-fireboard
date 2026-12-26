@@ -168,7 +168,7 @@ async def test_the_parsers_read_a_dump_and_the_files_stay_linked(real_uuid, monk
 
     sessions, problems = parse_sessions(files["sessions"])
     assert problems == () and sessions[0].ended is None
-    assert sessions[0].device_refs == (str(device.numeric_id),)
+    assert sessions[0].device_refs == (device.uuid,)
     assert ANCHOR - sessions[0].started == timedelta(seconds=sim.elapsed)
     assert files["session"]["id"] == sessions[0].id
 
@@ -227,6 +227,21 @@ def test_the_parsers_read_a_scrubbed_fixture_like_the_original(name, kind):
         return len(problems), [(s.channel, s.kind, [y for _, y in s.points]) for s in series]
 
     assert shape(clean) == shape(raw)
+
+
+def test_what_a_real_device_showed_to_be_safe_stays():
+    raw = {
+        "model": "FBX2D",
+        "model_name": "FireBoard 2 Drive",
+        "degreetype": 2,
+        "last_templog": "2024-07-04T18:30:00Z",
+        "channels": [{"channel": 2, "alerts": [{"channel": 2, "temp_max": 150.0, "id": 77}]}],
+    }
+    clean = Scrubber().scrub({"device": raw})["device"]
+    assert (clean["model_name"], clean["degreetype"]) == ("FireBoard 2 Drive", 2)
+    assert clean["last_templog"] == "2020-01-01T12:00:00Z"
+    assert clean["channels"][0]["alerts"] == [{"channel": 2, "temp_max": 150.0, "id": 1001}]
+    assert Scrubber().scrub({"device": {"model_name": "PLANT-TITLE"}})["device"]["model_name"] == "<text>"
 
 
 def test_times_keep_their_form_and_distances_and_lose_their_date():

@@ -1,8 +1,9 @@
 """The simulated cloud: an ASGI app that answers every call in ``api.ALLOWED`` from a scripted cook.
 
-The shapes are the parser's fixtures' shapes, and every one of them is a guess about FireBoard: see the
-assumptions cited below. A write changes only what the Drive reports: the scripted temperatures go on as
-written. How a real Drive takes a write is not known, so it can be told to be slow, deaf, wrong, or silent.
+The shapes are the parser's fixtures' shapes. Devices, sessions, and charts follow what a real FireBoard 2 Drive
+sent. The Drive's are still guesses: see the assumptions cited below, and their status. A write changes only what
+the Drive reports: the scripted temperatures go on as written. How a real Drive takes a write is not known, so it
+can be told to be slow, deaf, wrong, or silent.
 """
 
 from __future__ import annotations
@@ -335,11 +336,11 @@ class Simulator:
             channel: dict[str, Any] = {
                 "channel": number,
                 "channel_label": known.label if known else f"Probe {number}",
-                "enabled": True,
-                "degreetype": _degreetype(box),
-                "last_templog": log,
+                "enabled": True,  # also when nothing is plugged in
                 "alerts": [],
             }
+            if log is not None:  # an empty channel has none of the three, not a null
+                channel |= {"degreetype": log["degreetype"], "current_temp": log["temp"], "last_templog": log}
             # ASSUMPTION F-ALERT: the alert is in the device's unit.
             if known is not None and known.target is not None:
                 channel["alerts"] = [{"temp_min": None, "temp_max": _degrees(box, known.target), "enabled": True}]
@@ -356,8 +357,10 @@ class Simulator:
             "id": 100 + box.number,
             "title": box.title,
             "model": "FBX2D",
+            "model_name": "FireBoard 2 Drive",
             "channel_count": CHANNELS,
             "channels": channels,
+            "latest_temps": self._temps(box),
             "last_battery_reading": round(box.battery(max(self.elapsed, 0)), 3),
             "last_drivelog": self._drivelog(box, self.nested_log_age),
             "device_log": DEVICE_LOG,
@@ -456,13 +459,13 @@ class Simulator:
         raise _Refused(404, "Not found.")
 
     def _session(self, piece: _Piece) -> dict[str, Any]:
-        # ASSUMPTION F-SESSIONS: these names, numeric device ids, and a null end_time while live.
+        # ASSUMPTION F-SESSIONS: these names, a UUID for each device, and a null end_time while live.
         return {
             "id": piece.id,
             "title": piece.run.title,
             "start_time": self._iso(piece.start),
             "end_time": self._iso(piece.end) if self.elapsed >= piece.closes else None,
-            "device_ids": [100 + piece.box.number],
+            "device_ids": [piece.box.uuid],
         }
 
     def _chart(self, piece: _Piece, *, drive: bool) -> list[dict[str, Any]]:

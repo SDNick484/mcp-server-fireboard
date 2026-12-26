@@ -1,7 +1,8 @@
 # Fixtures
 
 Every file is written by hand, holds its origin in `_source`, and the body FireBoard would send in `payload`.
-No shape here has been seen on hardware. Nothing is copied from another project.
+A real FireBoard 2 Drive (2026-12-25) sent the same field names for devices, a live session, and its chart, among many
+more. No Drive log with anything in it has been seen on hardware. Nothing is copied from another project.
 
 | File | What it is for |
 | --- | --- |

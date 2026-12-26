@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from fireboard_mcp import cli
+from fireboard_mcp.assumptions import unverified
 from fireboard_mcp.config import load_settings
 from fireboard_mcp.doctor import run_check, run_doctor
 from fireboard_mcp.sim import Simulator
@@ -54,9 +55,10 @@ async def test_doctor_makes_no_call_unless_asked(sim):
     assert ok and sim.requests == []
     assert "Signed in from FIREBOARD_TOKEN" in report and "Budget: 0 of 15 calls" in report
     assert "Stored device list: none" in report and "Last errors: none" in report
-    assert "Not yet confirmed on hardware" in report and "F-CHART-LIVE" not in report
+    pending = [f"{a.id} ({a.confidence})" for a in unverified()]  # which ones changes with each hardware run
+    assert f"Not yet confirmed on hardware: {len(pending)}" in report and not any(p in report for p in pending)
     _, verbose = await run_doctor(load_settings(), verbose=True)
-    assert "F-CHART-LIVE" in text(verbose)
+    assert all(p in text(verbose) for p in pending)
 
 
 async def test_doctor_online_makes_one_call_and_prints_no_title(sim):

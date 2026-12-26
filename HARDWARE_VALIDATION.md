@@ -1,6 +1,9 @@
 # Hardware validation (FireBoard)
 
-Nothing has been checked on hardware yet. The steps below go from reads to writes, and each one depends only on
+Steps 1, 2, and 6 have run once, on 2026-12-25, on a FireBoard 2 Drive with no Drive fan. What was seen is under each of
+them. Still open: in step 1, what needs the fan or more than a day; in step 6, the fan; and all of steps 3, 4, and 5.
+
+The steps below go from reads to writes, and each one depends only on
 the ones before it. Each step lists the assumptions it confirms (ids and sources in
 `src/fireboard_mcp/assumptions.py`).
 
@@ -10,6 +13,9 @@ Drive writes stay experimental until step 3 passes. No test with a lit fire happ
 
 You need the FireBoard with its Drive fan, two or more probes, a mug, a way to boil water, a phone with the FireBoard
 app, and a Linux machine on the same network. Keep the cooker cold: every step here is unlit.
+
+Only put a probe in water if its maker says that it may go in. An ambient probe, the kind that clips to a grate, may not
+be made for it. Use two food probes for the steps with hot water.
 
 Install from a checkout, log in, and see that it works. Run these in a terminal on the Linux machine:
 
@@ -80,6 +86,26 @@ What each other item means: confirmed when what you saw is what the line says, a
 the dump are the ones that `src/fireboard_mcp/parse.py` reads. Refuted when a name, type, or meaning differs; write down
 both. A `model` that shows as `<text>` in the dump is a model the server has not heard of: write it down.
 
+### Step 1 results
+
+**2026-12-25**, FireBoard 2 Drive (FBX2D), version 4.2.34, on its charger, no Drive fan. An ambient probe in channel 1,
+and a food probe with an alert at 150 F in channel 2. One dump with a session 22 minutes old, and the dumps of step 2.
+
+| Assumption | Outcome | What was seen |
+| --- | --- | --- |
+| `F-DEVICES` | confirmed | Every field that `parse.py` reads, with its type and time format. An empty channel has no `last_templog` and no `degreetype` |
+| `F-PHANTOM` | not settled | Exactly 6 channel records, 1 to 6, all `enabled`. Nothing to drop on this account |
+| `F-SESSIONS` | partly seen | The field names, a null `end_time`, UUIDs in `device_ids`, and one session, as in the app. No finished session and no rollover yet |
+| `F-CHART` | confirmed, claim reworded | `channel_id` is the channel number. Only a channel that had a reading has a series |
+| `F-ALERT` | partly seen | The shape, and what a change of unit does to it (step 2). Not when it goes off |
+| `F-BATTERY` | confirmed, claim reworded | A fraction: 0.129 about 8 minutes after the app showed 11%, on the charger. No percentage was seen |
+| `F-DRIVE-NESTED` | not run | It needs the fan |
+| `F-TOKEN` | partly seen | The token of that day's login worked for the whole run |
+| `F-CHART-LIVE` | confirmed | The first point was at the session's start, and the last within 3 seconds of the newest reading |
+
+With nothing in the fan port the device shows no Drive settings, `drivelog.json` answers `{}`, and `last_drivelog` is null.
+With `drive=1` the chart then has no extra series.
+
 ## 2. Unplugged probe, device off, and temperature units
 
 Reads only. No assumption is settled by this step alone. It checks that a missing reading stays missing, and that each
@@ -98,9 +124,26 @@ mcp-server-fireboard call get_status
   is empty, and `get_status` calls it offline, with no temperature shown as current. Refuted: it is gone from the list,
   or an old temperature is shown as current. Note what `drivelog.json` holds.
 - **Fahrenheit, then Celsius**: turn the device on, set it to F, and dump. Set it to C, wait 2 minutes, and dump.
-  Confirmed: `degreetype` is 2 in F and 1 in C, the temperatures and the alert are in that unit, and `get_status` states
-  the unit that the screen shows. Refuted: another number, a mix of units, or an alert left in the old unit. Set the
-  device back to F.
+  Confirmed: `degreetype` is 2 in F and 1 in C, the temperatures are in that unit, `get_status` states the unit that the
+  screen shows, and the alert is the same as in the app. Refuted: another number, a mix of units, or an alert that
+  differs from the app's. FireBoard does not convert an alert: 150 F becomes 150 C. Set the device back to F, and see
+  that the alert is right again. Write down the device's own `degreetype` in both units (the one beside `model`): if it
+  is 1 in C, it can give an alert its unit while the device is off.
+
+### Step 2 results
+
+**2026-12-25**, the device of step 1, with the probes in the air of the room and not in hot water.
+
+- **Probe unplugged**: as expected. Channel 2 had no `last_templog`, no `current_temp`, and no `degreetype`, and was not in
+  `temps.json`. `get_status` gave it no temperature, and its place on the screen was blank.
+- **Device off**: as expected. It was still listed, `temps.json` was empty, `drivelog.json` was `{}`, and `get_status` called
+  it offline and stale, with no temperature. The session stayed open, and went on when the device was back after about 7
+  minutes. The age that `get_status` gives counts from this server's own last fetch, so it can be over the real one.
+- **Fahrenheit, then Celsius**: `degreetype` was 2, then 1, and the temperatures in C were exactly the ones on the screen.
+  The whole chart came in C, also the part recorded in F. The alert stayed at 150.0: the app showed 150 C, `get_status`
+  read the same, and back in F the app showed 150 F at once. Not seen: at which temperature the alert then goes off.
+- **Found**: with the device off, its channels have no unit, so an alert on one cannot be read, and a past cook has no
+  target from it.
 
 ## 3. Drive, unlit, fan visible
 
@@ -111,7 +154,8 @@ mcp-server-fireboard call get_status
 
 For these reads, take the Drive fan off the cooker and lay it on a table, and put two probes in hot water. Set the
 Drive from the device or the app, not from this server: off, a target under the water's temperature (idle), a target
-over it (running), and manual mode if the device has it. In each state wait 2 minutes, note the screen and the fan, and
+over it (running), and manual mode if the device has it. The Drive's lowest target is 180 F, so idle needs water that is
+hotter than that, just off the boil. In each state wait 2 minutes, note the screen and the fan, and
 run `mcp-server-fireboard doctor --dump ~/fireboard-dumps/3-STATE` (a new name for each state) and `mcp-server-fireboard call get_status`, 5 minutes
 apart from the last. To see a word that the dump hides, read the log itself:
 
@@ -244,6 +288,10 @@ bluetoothctl --timeout 30 scan le
 bluetoothctl
 ```
 
+The FireBoard ends a connection after about 20 seconds when nothing has subscribed to a notification. So turn on
+`notify` right after `connect`, and stay in the same `bluetoothctl`: leaving it ends the connection too. The first
+connection, for the listing, may drop.
+
 At the `[bluetoothctl]>` prompt:
 
 ```text
@@ -266,6 +314,26 @@ list-attributes AA:BB:CC:DD:EE:FF
 
 Stop `btmon` with Ctrl-C. Record in the Bluetooth issue: the listing with the address removed, which characteristic
 changed with which probe, a few sample values with what the screen showed, and the two answers above.
+
+### Step 6 results
+
+**2026-12-25**, the device of step 1, under a foot from the laptop. Nothing was written to it but turning notifications on.
+
+- **Connecting**: no pairing and no encryption. It dropped a client after 21 seconds, twice, when nothing was subscribed. With
+  subscriptions made at once, a connection held for 25 minutes, until we ended it.
+- **Listing**: one service of the maker's own, with 11 characteristics: 10 can be read, written, and subscribed to, and 1 only
+  written. All 10 reads came back empty.
+- **Readings**: one characteristic sends a JSON message for each probe every 5 seconds, each in one notification of about 82
+  bytes, so a client needs a larger MTU than the default. The form, with made-up values:
+  `{"date":"2026-01-02 12:00:00 UTC","p":true,"temp":65.8,"channel":1,"degreetype":2}`. A whole temperature comes with no
+  decimal, as `66`. The values were the ones on the screen and in the cloud.
+- **Settings**: on subscribing, another characteristic sends `bom`, then a JSON message with the unit and the probes' setup, then
+  `eom`. A third sent a lone `bom` now and then, with nothing after it.
+- **Probe unplugged**: no message at all for its channel, and no zero, null, or `p` of false, for the 46 seconds that it was out.
+  The screen was blank for it.
+- **WiFi meanwhile**: uploads went on. The newest reading was 1 to 3 seconds old at the start, over 10 minutes in, and
+  after disconnecting.
+- **Not run**: what the fan does meanwhile.
 
 ## Which step confirms what
 

@@ -14,9 +14,10 @@ Not affiliated with FireBoard Labs.
 
 ## Status
 
-> **Pre-release. Nothing here has been checked on hardware.** It is tested only against a simulated FireBoard
-> cloud, and what it assumes about the real one is listed under [Verification status](#verification-status). The two
-> Drive tools are experimental. There is no release, and the package is not on PyPI. The design is
+> **Pre-release. Only part of the reading side has been checked on hardware:** devices, probe readings, the battery, and
+> the chart of a live session, on one FireBoard 2 Drive with no fan attached (2026-12-25). Past sessions, the call
+> limit, and everything about the Drive fan are tested only against a simulated FireBoard cloud. What is assumed about
+> the real one is listed under [Verification status](#verification-status). The two Drive tools are experimental. There is no release, and the package is not on PyPI. The design is
 > [docs/specs/v1.md](docs/specs/v1.md).
 
 ## One installation for each network
@@ -165,6 +166,10 @@ profile's channel, else a probe whose label holds pit, grill, ambient, smoker, e
 
 A probe target is separate from the Drive: it is what finish times and Home Assistant count toward. Where you set none,
 an alert that FireBoard has on a food probe is used.
+
+**Check your alerts after you change the unit on the device.** FireBoard keeps an alert's number and does not convert
+it: an alert at 150 F becomes 150 C, in its app too, and this server counts toward the same number. While a FireBoard is
+off, its alerts cannot be read, so a past cook then shows no target.
 
 ## Who may call what
 
@@ -460,28 +465,28 @@ Start with `fireboard_get_status` (or `call get_status`), which answers even whe
 
 ## Verification status
 
-What the server relies on about FireBoard that real hardware has not confirmed yet. The ids are in
-`src/fireboard_mcp/assumptions.py`, and [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) says how each one is
-checked.
+What the server relies on about FireBoard, and whether real hardware has confirmed it. The ids are in
+`src/fireboard_mcp/assumptions.py`, with what was seen, and [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) says how
+each one is checked.
 
 | Assumption | Confidence | Status |
 | --- | --- | --- |
 | `F-LIMIT-ALL` | medium | simulator-only |
 | `F-LIMIT-APP` | low | simulator-only |
 | `F-BLOCK` | medium | simulator-only |
-| `F-DEVICES` | medium | simulator-only |
+| `F-DEVICES` | medium | hardware-verified |
 | `F-PHANTOM` | medium | simulator-only |
 | `F-SESSIONS` | medium | simulator-only |
-| `F-CHART` | medium | simulator-only |
+| `F-CHART` | medium | hardware-verified |
 | `F-ALERT` | low | simulator-only |
-| `F-BATTERY` | low | simulator-only |
+| `F-BATTERY` | low | hardware-verified |
 | `F-DRIVE-EMPTY` | medium | simulator-only |
 | `F-DRIVE-SCALE` | medium | simulator-only |
 | `F-DRIVE-MODE` | low | simulator-only |
 | `F-CHART-DRIVE` | low | simulator-only |
 | `F-DRIVE-NESTED` | low | simulator-only |
 | `F-TOKEN` | medium | simulator-only |
-| `F-CHART-LIVE` | low | simulator-only |
+| `F-CHART-LIVE` | low | hardware-verified |
 | `F-WRITE-TARGET` | medium | simulator-only |
 | `F-WRITE-OFF` | medium | simulator-only |
 | `F-WRITE-CHANNEL` | medium | simulator-only |

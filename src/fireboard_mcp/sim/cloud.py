@@ -25,7 +25,9 @@ FIRST_S = 60.0  # "start": a minute in, so that there is already a reading
 SAMPLE_S = 5.0
 STALE_S = 60.0  # documented: a temperature or Drive log older than this is left out
 CLOSE_S = 1800.0  # documented: a session closes after this long without data
-ROLLOVER_S = 86400.0  # documented: and rolls over after this long
+# Documented as 24 hours. ASSUMPTION F-SESSIONS: seen once, 3 minutes short of that, and the next one 5 minutes later.
+ROLLOVER_S = 86400.0 - 192.0
+ROLLOVER_PAUSE_S = 319.0  # readings in between are in neither session's chart
 CHART_S = 60.0
 # ASSUMPTION F-LIMIT-ALL: logins and writes count toward the limit like anything else.
 LIMIT = 17
@@ -520,9 +522,9 @@ def _pieces(script: Script) -> tuple[_Piece, ...]:
                 else:
                     joined.append((a, b))
             for a, b in joined:
-                while b - a > ROLLOVER_S:
+                while b - a > ROLLOVER_S + ROLLOVER_PAUSE_S:
                     spans.append((a, a + ROLLOVER_S, a + ROLLOVER_S, box, run))
-                    a += ROLLOVER_S
+                    a += ROLLOVER_S + ROLLOVER_PAUSE_S
                 spans.append((a, b, b + CLOSE_S, box, run))
     spans.sort(key=lambda s: (s[0], s[3].number))
     return tuple(_Piece(1001 + n, box, run, a, b, closes) for n, (a, b, closes, box, run) in enumerate(spans))

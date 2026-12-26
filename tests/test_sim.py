@@ -298,10 +298,12 @@ async def test_the_26_hour_cook_is_two_sessions_with_one_after_the_other():
     assert [s["id"] for s in await get(sim, "/api/v1/sessions.json")] == [1001]
     sim.goto("done")
     (second, first), _ = parse_sessions(await get(sim, "/api/v1/sessions.json"))
-    assert (first.id, first.ended - first.started) == (1001, second.started - first.started)
+    # As a real FireBoard did it: a little under 24 hours, and then a pause that is in neither chart.
+    assert (first.id, (first.ended - first.started).total_seconds()) == (1001, 86208)
+    assert (second.started - first.ended).total_seconds() == 319
     assert (second.ended - first.started).total_seconds() == 26 * 3600
     both = (await chart(sim, 1001))["Brisket"] + (await chart(sim, 1002))["Brisket"]
-    assert len(both) == 26 * 60 and both[-1][1] > 200
+    assert len(both) == 26 * 60 - 5 and both[-1][1] > 200
 
 
 async def test_the_history_has_finished_cooks_to_compare_with():

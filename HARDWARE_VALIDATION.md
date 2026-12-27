@@ -346,7 +346,7 @@ changed with which probe, a few sample values with what the screen showed, and t
   `{"date":"2026-01-02 12:00:00 UTC","p":true,"temp":65.8,"channel":1,"degreetype":2}`. A whole temperature comes with no
   decimal, as `66`. The values were the ones on the screen and in the cloud.
 - **Settings**: on subscribing, another characteristic sends `bom`, then a JSON message with the unit and the probes' setup, then
-  `eom`. A third sent a lone `bom` now and then, with nothing after it.
+  `eom`. A third sent a lone `bom` now and then, and two more sent one each, with nothing after them.
 - **Probe unplugged**: no message at all for its channel, and no zero, null, or `p` of false, for the 46 seconds that it was out.
   The screen was blank for it.
 - **WiFi meanwhile**: uploads went on. The newest reading was 1 to 3 seconds old at the start, over 10 minutes in, and

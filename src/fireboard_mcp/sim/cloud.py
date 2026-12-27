@@ -25,7 +25,8 @@ FIRST_S = 60.0  # "start": a minute in, so that there is already a reading
 SAMPLE_S = 5.0
 STALE_S = 60.0  # documented: a temperature or Drive log older than this is left out
 CLOSE_S = 1800.0  # documented: a session closes after this long without data
-# Documented as 24 hours. ASSUMPTION F-SESSIONS: seen once, 3 minutes short of that, and the next one 5 minutes later.
+# Documented as 24 hours. ASSUMPTION F-SESSIONS: seen twice, 3 minutes under that and 4 over it, and the next one
+# 5 minutes later. These are the first one's numbers.
 ROLLOVER_S = 86400.0 - 192.0
 ROLLOVER_PAUSE_S = 319.0  # readings in between are in neither session's chart
 # ASSUMPTION F-CHART: a point a minute, and further apart once that would be more points than this. Seen on a real

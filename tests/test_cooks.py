@@ -102,12 +102,15 @@ def test_a_cook_that_could_still_roll_over_is_not_final():
     assert (soon.final, later.final) == (False, True)
 
 
-def test_the_rollover_that_a_real_fireboard_made_is_one_live_cook():
+def test_the_two_rollovers_that_a_real_fireboard_made_are_one_live_cook():
     ended = T0 + timedelta(hours=23, minutes=56, seconds=48)
     first = Session(1, "Cook", T0, ended, ("101",))
-    second = Session(2, "Cook", ended + timedelta(minutes=5, seconds=19), None, ("101",))
-    (one,) = cooks.join([second, first], DEVICES, None)
-    assert (one.live, one.cook.started, [s.id for s in one.cook.sessions]) == (True, T0, [1, 2])
+    began = ended + timedelta(minutes=5, seconds=19)
+    ended = began + timedelta(hours=24, minutes=3, seconds=37)
+    second = Session(2, "Cook", began, ended, ("101",))
+    third = Session(3, "Cook", ended + timedelta(minutes=4, seconds=29), None, ("101",))
+    (one,) = cooks.join([third, second, first], DEVICES, None)
+    assert (one.live, one.cook.started, [s.id for s in one.cook.sessions]) == (True, T0, [1, 2, 3])
 
 
 def test_a_session_on_two_devices_is_a_cook_on_each_with_its_own_id():

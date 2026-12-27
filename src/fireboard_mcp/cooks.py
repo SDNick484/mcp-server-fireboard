@@ -95,7 +95,7 @@ def join(sessions: Iterable[Session], devices: Sequence[Device], listed_at: date
         group = mine[:1]
         for item in mine[1:]:
             # ASSUMPTION F-SESSIONS: FireBoard's 24 hour rollover ends one session and starts the next
-            # within 10 minutes. Seen once: 5 minutes and 19 seconds.
+            # within 10 minutes. Seen twice, after about 5 minutes.
             ends = [s.ended for s, _, _ in group]
             last = None if ends[-1] is None else max(e for e in ends if e is not None)
             if last is not None and (item[0].started - last).total_seconds() <= JOIN_S:

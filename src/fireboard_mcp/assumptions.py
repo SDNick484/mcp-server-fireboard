@@ -91,8 +91,10 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "about 7 minutes. "
         + _RUN_2
         + "the first session got an end_time 23 hours, 56 minutes, and 48 seconds after its start, and the next one "
-        "began 5 minutes and 19 seconds later, on the same device. The first one's chart held its whole day. Both "
-        "were in the list and in the app. Not seen: a list long enough to have pages, and numeric device ids.",
+        "began 5 minutes and 19 seconds later, on the same device. The next rollover came after 24 hours, 3 minutes, "
+        "and 37 seconds, with a pause of 4 minutes and 29 seconds. The server showed the three as one cook. The first "
+        "one's chart held its whole day. The list and the app agreed when there were two. Not seen: a "
+        "list long enough to have pages, and numeric device ids.",
     ),
     Assumption(
         "F-CHART",

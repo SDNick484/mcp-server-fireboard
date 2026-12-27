@@ -111,7 +111,7 @@ With `drive=1` the chart then has no extra series.
 
 | Assumption | Outcome | What was seen |
 | --- | --- | --- |
-| `F-SESSIONS` | partly seen | The first session ended 3 minutes and 12 seconds short of 24 hours, and the next began 5 minutes and 19 seconds later. The server shows one cook. The first chart holds the whole day. The app and the list both had 2 sessions. A list with pages was not seen |
+| `F-SESSIONS` | partly seen | The first session ended 3 minutes and 12 seconds short of 24 hours, and the next began 5 minutes and 19 seconds later. That one lasted 3 minutes and 37 seconds over 24 hours, with a pause of 4 minutes and 29 seconds. The server shows all three as one cook. The first chart holds the whole day. The app and the list both had 2 sessions. A list with pages was not seen |
 | `F-CHART` | confirmed, claim extended | The chart is thinned: a point every 60 seconds up to 5 hours, 120 at 8, 180 at 12, 245 at 20, and 305 at 23 |
 | `F-CHART-LIVE` | confirmed | Up to 23 hours, from the start, and the last point at most 232 seconds old |
 | `F-ALERT` | partly seen | One alert at 67 F: the phone got "High Temp: 67.1" about 2 minutes after the first 67.0. Not tried in Celsius |

@@ -193,7 +193,8 @@ async def test_previous_takes_the_newest_cook_with_the_same_food_probe(on):
     assert (answer["cook"]["id"], comparison["cook"]["id"]) == ("1005", "1003")
     assert comparison["why"].startswith("previous:") and comparison["shared_probes"] == ["Brisket"]
     brisket = probe(comparison, "Brisket")
-    assert comparison["at_minutes"] == 310 and brisket["over_time"][-1][0] == 310
+    # The live chart has thinned to a point every 65 seconds, and this is its newest.
+    assert comparison["at_minutes"] == brisket["over_time"][-1][0] == 309.2
     assert brisket["difference"] == pytest.approx(brisket["this"] - brisket["other"], abs=0.05)
     assert brisket["this"] < brisket["other"] and brisket["other_minutes_to_target"] > 600
     assert answer["picked"].startswith("latest") and "live" in answer["picked"]

@@ -21,7 +21,6 @@ import weakref
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
-from itertools import pairwise
 
 from . import analysis, app, lookup, reads
 from .errors import FireBoardError
@@ -414,11 +413,7 @@ def window(points: Points, start: float, end: float) -> list[tuple[float, float]
 
 def _weights(points: Sequence[tuple[float, float]]) -> list[float]:
     """The time each reading stands for: half way to each neighbor, and nothing across a gap."""
-    weights = [0.0] * len(points)
-    for i, ((a, _), (b, _)) in enumerate(pairwise(points)):
-        if b - a <= analysis.GAP_S:
-            weights[i] += (b - a) / 2
-            weights[i + 1] += (b - a) / 2
+    weights = analysis.time_weights([at for at, _ in points])
     return weights if any(weights) else [1.0] * len(points)
 
 

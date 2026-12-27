@@ -4,8 +4,8 @@ Pure functions over ``Points``. Rules for every one of them (design, section 7):
 - Temperatures are degrees Fahrenheit and rates are degrees Fahrenheit per hour. Callers convert.
 - ``now``, ``last_reading_at``, and the ends of a lid pause are Unix seconds, the clock of the series itself.
   Readings after ``now`` are ignored, so a past moment can be asked about by passing its time.
-- A series may be unsorted, hold repeats, or hold NaN. A gap over GAP_S splits it, and nothing is worked out
-  across the gap.
+- A series may be unsorted, hold repeats, or hold NaN. A gap (``is_gap``) splits it, and nothing is worked
+  out across the gap.
 - Sentences (``basis``, ``message``) carry no temperatures and no names, so they are right in either unit.
 """
 
@@ -22,13 +22,18 @@ from typing import Literal
 from .models import Points
 
 # --- the numbers, all of them starting values to tune on real cooks -----------------------------
-GAP_S = 5 * 60  # a longer silence splits a series
+GAP_S = 5 * 60  # a longer silence splits a series, unless the readings around it are as thin
+# FireBoard thins the chart of a long session, to a point every 305 seconds after a day (F-CHART), and now and then one
+# is missing. There a silence is a gap when it is over this many times the usual step, and always when over THIN_GAP_S.
+THIN_STEPS = 2.2
+THIN_GAP_S = 12 * 60
 STALE_S = 120  # a reading older than this is not the current temperature
 WILD_F = 10.0  # a newest reading this far from the median of the last three waits for the next one to agree
 
 RATE_WINDOW_S = 30 * 60
 RATE_MIN_SPAN_S = 10 * 60
 RATE_MIN_POINTS = 8
+RATE_REACH_S = 60 * 60  # how far back a rate may look for those, where the readings are thin
 MAX_SLOPE_POINTS = 64  # a window is thinned to this many before slopes are taken: at most 2016 pairs
 
 STALL_LOW_F = 140.0
@@ -144,17 +149,27 @@ def _clean(points: Points, start: float = -math.inf, end: float = math.inf) -> _
     return sorted({t: v for t, v in points if start <= t <= end and math.isfinite(t) and math.isfinite(v)}.items())
 
 
+def is_gap(times: Sequence[float], i: int) -> bool:
+    """Whether the silence before ``times[i]`` is a gap, and not how far apart the readings around it are anyway."""
+    step = times[i] - times[i - 1]
+    if step <= GAP_S or step > THIN_GAP_S:
+        return step > GAP_S
+    near = [b - a for part in (times[max(i - 5, 0) : i], times[i : i + 5]) for a, b in pairwise(part)]
+    return not near or step > THIN_STEPS * median(near)
+
+
 def _latest_run(points: Points, now: float, window_s: float) -> _Clean:
     """The unbroken readings that lead up to now: at least window_s of them, where the data goes that far back.
 
     Empty when the newest is over GAP_S old. A run whose first reading is at or before ``now - window_s``
     covers the whole window.
     """
-    run = _clean(points, now - window_s - GAP_S, now)
+    run = _clean(points, now - max(window_s, RATE_REACH_S) - THIN_GAP_S, now)
     if not run or now - run[-1][0] > GAP_S:
         return []
+    times = [t for t, _ in run]
     for i in range(len(run) - 1, 0, -1):
-        if run[i][0] - run[i - 1][0] > GAP_S:
+        if is_gap(times, i):
             return run[i:]
     return run
 
@@ -194,6 +209,11 @@ def _run_rate(run: _Clean, start: float) -> Rate | None:
     return Rate(_slope(used), len(used), used[-1][0] - used[0][0])
 
 
+def _enough(run: _Clean, start: float) -> float:
+    """Where to start for a rate since ``start``: further back when the readings since then are too few for one."""
+    return min(start, run[-RATE_MIN_POINTS][0]) if len(run) >= RATE_MIN_POINTS else start
+
+
 def _pit_level(pit: Points, now: float, window_s: float) -> float | None:
     used = _since(_latest_run(pit, now, window_s), now - window_s)
     return median(v for _, v in used) if used else None
@@ -202,7 +222,8 @@ def _pit_level(pit: Points, now: float, window_s: float) -> float | None:
 # --- food ---------------------------------------------------------------------------------------
 def rate(points: Points, now: float, window_s: float = RATE_WINDOW_S) -> Rate | None:
     """How fast it changes, over the readings since the last gap. None without 10 minutes and 8 readings."""
-    return _run_rate(_latest_run(points, now, window_s), now - window_s)
+    run = _latest_run(points, now, window_s)
+    return _run_rate(run, _enough(run, now - window_s))
 
 
 def _stall_range(food_f: float, pit_f: float | None) -> bool:
@@ -224,7 +245,7 @@ def stalled(points: Points, pit: Points, now: float) -> bool:
     pit_f = _pit_level(pit, now, STALL_WINDOW_S)
     if not run or pit_f is None or run[0][0] > now - STALL_WINDOW_S or not _stall_range(_level(run)[1], pit_f):
         return False
-    found = _run_rate(run, now - STALL_WINDOW_S)
+    found = _run_rate(run, _enough(run, now - STALL_WINDOW_S))
     return found is not None and _flat(found.f_per_hour)
 
 
@@ -249,7 +270,7 @@ def eta(points: Points, target_f: float | None, pit: Points, now: float) -> Eta:
     if food_f >= target_f:
         return _none("reached", "The probe is at or above its target.")
 
-    found = [_run_rate(run, now - window) for window in ETA_WINDOWS_S]
+    found = [_run_rate(run, _enough(run, now - window)) for window in ETA_WINDOWS_S]
     rates = [r.f_per_hour for r in found if r is not None]
     if len(rates) < len(ETA_WINDOWS_S):
         return _none("not_enough_history", "It needs 10 minutes of unbroken readings to see a trend.")
@@ -269,7 +290,8 @@ def eta(points: Points, target_f: float | None, pit: Points, now: float) -> Eta:
     left = [(target_f - food_f) / r * 3600 for r in rates]
     if pit_f is not None:
         # dT/dt = k (pit - T), so log(pit - T) falls in a straight line, with slope -k.
-        curve = [(t, math.log(pit_f - v)) for t, v in _since(run, now - ETA_CURVE_WINDOW_S) if v < pit_f]
+        used = _since(run, _enough(run, now - ETA_CURVE_WINDOW_S))
+        curve = [(t, math.log(pit_f - v)) for t, v in used if v < pit_f]
         k = -_slope(curve) if len(curve) >= RATE_MIN_POINTS else 0.0
         if k > 0:
             left.append(math.log((pit_f - food_f) / (pit_f - target_f)) / k * 3600)
@@ -309,12 +331,16 @@ def _without_spikes(run: _Clean) -> _Clean:
 
 
 def _weights(run: _Clean) -> list[float]:
+    return time_weights([t for t, _ in run])
+
+
+def time_weights(times: Sequence[float]) -> list[float]:
     """The time each reading stands for: half the way to each neighbor, and nothing across a gap."""
-    weights = [0.0] * len(run)
-    for i, ((t1, _), (t2, _)) in enumerate(pairwise(run)):
-        if t2 - t1 <= GAP_S:
-            weights[i] += (t2 - t1) / 2
-            weights[i + 1] += (t2 - t1) / 2
+    weights = [0.0] * len(times)
+    for i in range(1, len(times)):
+        if not is_gap(times, i):
+            weights[i - 1] += (times[i] - times[i - 1]) / 2
+            weights[i] += (times[i] - times[i - 1]) / 2
     return weights
 
 
@@ -450,12 +476,12 @@ def problems(
 
 # --- past cooks ---------------------------------------------------------------------------------
 def _value_at(run: _Clean, t: float) -> float | None:
-    """The reading at t, or on the line between two readings no further apart than GAP_S."""
+    """The reading at t, or on the line between two readings with no gap between them."""
     for i, (t2, v2) in enumerate(run):
         if t2 == t:
             return v2
         if t2 > t:
-            if i == 0 or t2 - run[i - 1][0] > GAP_S:
+            if i == 0 or is_gap([at for at, _ in run], i):
                 return None
             t1, v1 = run[i - 1]
             return v1 + (v2 - v1) * (t - t1) / (t2 - t1)

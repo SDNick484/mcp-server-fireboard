@@ -218,3 +218,15 @@ async def test_what_is_wrong_is_listed(run):
         device = await on.cook()
     assert "pit_falling_fan_max" in [p["code"] for p in device["problems"]]
     assert device["pit"]["state"] == "falling"
+
+
+async def test_a_long_cook_has_a_trend_without_track_and_its_thin_chart_is_not_fetched_again(run):
+    async with run("long-cook") as on:
+        on.sim.goto(23 * 3600)
+        first = probe(await on.cook(), "Brisket")
+        assert first["rate_per_hour"] is not None and first["eta"]["reason"] != "not_enough_history"
+        for _ in range(2):  # asked every 6 minutes, and by then the chart is old enough to fetch again
+            on.sim.advance(minutes=6)
+            again = await on.call("fireboard_get_cook")
+    assert probe(again["devices"][0], "Brisket")["rate_per_hour"] is not None
+    assert sum("chart.json" in path for _, path in on.sim.requests) == 1

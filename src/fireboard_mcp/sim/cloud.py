@@ -28,7 +28,10 @@ CLOSE_S = 1800.0  # documented: a session closes after this long without data
 # Documented as 24 hours. ASSUMPTION F-SESSIONS: seen once, 3 minutes short of that, and the next one 5 minutes later.
 ROLLOVER_S = 86400.0 - 192.0
 ROLLOVER_PAUSE_S = 319.0  # readings in between are in neither session's chart
+# ASSUMPTION F-CHART: a point a minute, and further apart once that would be more points than this. Seen on a real
+# one: 60 seconds up to 5 hours, 120 at 8, 180 at 12, 245 at 20, and 305 at 23.
 CHART_S = 60.0
+CHART_POINTS = 285
 # ASSUMPTION F-LIMIT-ALL: logins and writes count toward the limit like anything else.
 LIMIT = 17
 WINDOW_S = 300.0
@@ -471,15 +474,16 @@ class Simulator:
         }
 
     def _chart(self, piece: _Piece, *, drive: bool) -> list[dict[str, Any]]:
-        # ASSUMPTION F-CHART: one object for each channel, a point a minute.
+        # ASSUMPTION F-CHART: one object for each channel, thinned over the session's whole length so far.
         box, run = piece.box, piece.run
         last = min(piece.end - SAMPLE_S, self.elapsed)
+        step = max(CHART_S, SAMPLE_S * math.ceil((last - piece.start) / CHART_POINTS / SAMPLE_S))
         times: list[float] = []
         at = piece.start
         while at <= last:
             if not _inside(at, box.offline):
                 times.append(at)
-            at += CHART_S
+            at += step
         chart = []
         for probe in run.probes:
             seen = [t for t in times if not _inside(t - run.begin, probe.unplugged)]

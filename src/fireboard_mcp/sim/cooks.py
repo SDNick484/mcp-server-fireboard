@@ -227,7 +227,8 @@ def _finished() -> Script:
 
 def _history() -> Script:
     def past(title: str, days: float, *probes: Probe) -> Run:
-        return Run(title, -days * DAY, 11 * HOUR, (pit(), *probes), FIRE)
+        # A few minutes over the 11 hours to the target: a long session's chart may miss its last ones.
+        return Run(title, -days * DAY, 11 * HOUR + 10 * MINUTE, (pit(), *probes), FIRE)
 
     slower = replace(BRISKET, curve=line((0, 40), (2, 95), (5, 140), (8, 163), (11, 203)))
     runs = (

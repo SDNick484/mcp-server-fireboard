@@ -6,6 +6,7 @@ import asyncio
 import json
 import re
 from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -303,7 +304,14 @@ async def test_the_26_hour_cook_is_two_sessions_with_one_after_the_other():
     assert (second.started - first.ended).total_seconds() == 319
     assert (second.ended - first.started).total_seconds() == 26 * 3600
     both = (await chart(sim, 1001))["Brisket"] + (await chart(sim, 1002))["Brisket"]
-    assert len(both) == 26 * 60 - 5 and both[-1][1] > 200
+    assert both[-1][1] > 200
+
+
+@pytest.mark.parametrize(("hours", "seconds"), [(2, 60), (5, 65), (12, 155), (23, 295)])
+async def test_a_long_session_has_a_thinner_chart(hours, seconds):
+    sim = Simulator("long-cook", at=hours * 3600)
+    points = (await chart(sim, 1001))["Brisket"]
+    assert {b[0] - a[0] for a, b in pairwise(points)} == {seconds} and len(points) <= 286
 
 
 async def test_the_history_has_finished_cooks_to_compare_with():

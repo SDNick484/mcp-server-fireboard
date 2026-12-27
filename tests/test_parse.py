@@ -198,7 +198,15 @@ def test_alerts():
     assert alert_max({"enabled": True, "temp_max": None}, "junk", {"enabled": "yes", "temp_max": 203}) is None
 
 
-@pytest.mark.parametrize(("raw", "expected"), [(0, 0), (0.5, 50), (1, 100), (55, 55), ("80", 80)])
+def test_an_alert_keeps_its_number_when_the_unit_changes_and_has_none_on_an_empty_channel():
+    # Seen on a FireBoard 2 Drive: 150 in F stayed 150 after a change to C, and an empty channel has no unit.
+    alerts = [{"enabled": True, "temp_max": 150.0, "temp_min": None}]
+    celsius = one_channel(alerts=alerts, degreetype=1, **log(temp=19.5, degreetype=1)).alert_max
+    assert (celsius.value, celsius.unit) == (150, "C")
+    assert one_channel(alerts=alerts).alert_max is None
+
+
+@pytest.mark.parametrize(("raw", "expected"), [(0, 0), (0.125, 12.5), (0.5, 50), (1, 100), (55, 55), ("80", 80)])
 def test_battery_fraction_or_percentage(raw, expected):
     (device,), _ = parse_devices([{"uuid": uuid(1), "last_battery_reading": raw}], now=NOW)
     assert device.battery_percent == expected

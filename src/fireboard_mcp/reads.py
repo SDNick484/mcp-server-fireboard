@@ -31,7 +31,7 @@ from typing import Literal, cast
 
 from typing_extensions import TypedDict
 
-from . import app, lookup
+from . import analysis, app, lookup
 from .analysis import GAP_S, STALE_S, Pauses
 from .api import Spend
 from .budget import CallClass, Spent
@@ -53,6 +53,7 @@ SESSIONS_MAX_AGE_S = 600.0
 SESSIONS_RETRY_S = 90.0  # a list this young with no live session is not asked for again
 TRACKER_ALIVE_S = 360.0  # track has noted itself this recently: it is running
 SESSION_OPEN_S = 1800.0  # documented: a session closes after this long without data
+CHART_POINTS = 285  # what FireBoard thins the chart of a long session to
 CHART_AGAIN_S = 600.0  # one device's chart is not fetched again sooner: FireBoard would have nothing new
 PIT_WORDS = ("pit", "grill", "ambient", "smoker", "egg", "kettle", "kamado")
 PIT_HINT = (
@@ -464,7 +465,12 @@ async def _top_up(
         if device is None or newest is None or (now - newest).total_seconds() > SESSION_OPEN_S:
             return None
         live = await _live_session(source, device)
-        if live is None or not any(end - max(start, live.started.timestamp()) > GAP_S for start, end in holes):
+        if live is None:
+            return None
+        # ASSUMPTION F-CHART: about this many points, however long the session, so a long one's chart has holes too.
+        began = live.started.timestamp()
+        thin = min(analysis.THIN_STEPS * (now.timestamp() - began) / CHART_POINTS, analysis.THIN_GAP_S)
+        if not any(end - max(start, began) > max(GAP_S, thin) for start, end in holes):
             return None
         series = await source.chart(live.id, "read", spend=spend_for(source))
         return await asyncio.to_thread(_save_chart, store, devices, series, device_key)

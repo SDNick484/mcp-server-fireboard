@@ -102,6 +102,17 @@ def test_a_cook_that_could_still_roll_over_is_not_final():
     assert (soon.final, later.final) == (False, True)
 
 
+def test_the_two_rollovers_that_a_real_fireboard_made_are_one_live_cook():
+    ended = T0 + timedelta(hours=23, minutes=56, seconds=48)
+    first = Session(1, "Cook", T0, ended, ("101",))
+    began = ended + timedelta(minutes=5, seconds=19)
+    ended = began + timedelta(hours=24, minutes=3, seconds=37)
+    second = Session(2, "Cook", began, ended, ("101",))
+    third = Session(3, "Cook", ended + timedelta(minutes=4, seconds=29), None, ("101",))
+    (one,) = cooks.join([third, second, first], DEVICES, None)
+    assert (one.live, one.cook.started, [s.id for s in one.cook.sessions]) == (True, T0, [1, 2, 3])
+
+
 def test_a_session_on_two_devices_is_a_cook_on_each_with_its_own_id():
     both = Session(9, "Both", T0, None, ("101", "102"))
     assert sorted(c.id for c in cooks.join([both], DEVICES, None)) == ["9:aaaaaaaa", "9:bbbbbbbb"]
@@ -141,12 +152,21 @@ async def test_the_26_hour_cook_is_one_cook_and_costs_nothing_the_second_time(on
         assert (listed["sessions"], listed["duration_minutes"], listed["saved"]) == (2, 26 * 60, False)
         first = await ask(client, HISTORY, max_points=8)
         assert (first["api_calls_used"], charts(sim), first["complete"]) == (2, 2, True)
-        assert probe(first, "Brisket")["minutes_to_target"] > 24 * 60
+        # The device is off by now, and then FireBoard gives no unit for a channel, so its alert cannot be read.
+        assert (probe(first, "Brisket")["target"], probe(first, "Brisket")["minutes_to_target"]) == (None, None)
         assert all(len(p["points"]) <= 8 for p in first["probes"])
         cooks._parts.clear()  # as after a restart: the answer comes from the store
         again = await ask(client, HISTORY, max_points=8)
     assert (again["api_calls_used"], charts(sim)) == (0, 2)
     assert again["probes"] == first["probes"] and again["stale"] is False
+
+
+async def test_a_target_reached_after_the_rollover_counts_from_the_start_of_the_cook(on):
+    on("long-cook", 25.4 * 3600)
+    async with Client(server.mcp) as client:
+        await ask(client, "fireboard_set_probe_target", probe="Brisket", target=199, unit="F")
+        brisket = probe(await ask(client, HISTORY, max_points=8), "Brisket")
+    assert brisket["target_source"] == "set_here" and 24 * 60 < brisket["minutes_to_target"] < 25.4 * 60
 
 
 async def test_part_of_a_cook_is_marked_never_saved_and_finished_by_asking_again(on):
@@ -176,7 +196,8 @@ async def test_previous_takes_the_newest_cook_with_the_same_food_probe(on):
     assert (answer["cook"]["id"], comparison["cook"]["id"]) == ("1005", "1003")
     assert comparison["why"].startswith("previous:") and comparison["shared_probes"] == ["Brisket"]
     brisket = probe(comparison, "Brisket")
-    assert comparison["at_minutes"] == 310 and brisket["over_time"][-1][0] == 310
+    # The live chart has thinned to a point every 65 seconds, and this is its newest.
+    assert comparison["at_minutes"] == brisket["over_time"][-1][0] == 309.2
     assert brisket["difference"] == pytest.approx(brisket["this"] - brisket["other"], abs=0.05)
     assert brisket["this"] < brisket["other"] and brisket["other_minutes_to_target"] > 600
     assert answer["picked"].startswith("latest") and "live" in answer["picked"]

@@ -1,8 +1,9 @@
 """The simulated cloud: an ASGI app that answers every call in ``api.ALLOWED`` from a scripted cook.
 
-The shapes are the parser's fixtures' shapes, and every one of them is a guess about FireBoard: see the
-assumptions cited below. A write changes only what the Drive reports: the scripted temperatures go on as
-written. How a real Drive takes a write is not known, so it can be told to be slow, deaf, wrong, or silent.
+The shapes are the parser's fixtures' shapes. Devices, sessions, and charts follow what a real FireBoard 2 Drive
+sent. The Drive's are still guesses: see the assumptions cited below, and their status. A write changes only what
+the Drive reports: the scripted temperatures go on as written. How a real Drive takes a write is not known, so it
+can be told to be slow, deaf, wrong, or silent.
 """
 
 from __future__ import annotations
@@ -24,8 +25,14 @@ FIRST_S = 60.0  # "start": a minute in, so that there is already a reading
 SAMPLE_S = 5.0
 STALE_S = 60.0  # documented: a temperature or Drive log older than this is left out
 CLOSE_S = 1800.0  # documented: a session closes after this long without data
-ROLLOVER_S = 86400.0  # documented: and rolls over after this long
+# Documented as 24 hours. ASSUMPTION F-SESSIONS: seen twice, 3 minutes under that and 4 over it, and the next one
+# 5 minutes later. These are the first one's numbers.
+ROLLOVER_S = 86400.0 - 192.0
+ROLLOVER_PAUSE_S = 319.0  # readings in between are in neither session's chart
+# ASSUMPTION F-CHART: a point a minute, and further apart once that would be more points than this. Seen on a real
+# one: 60 seconds up to 5 hours, 120 at 8, 180 at 12, 245 at 20, and 305 at 23.
 CHART_S = 60.0
+CHART_POINTS = 285
 # ASSUMPTION F-LIMIT-ALL: logins and writes count toward the limit like anything else.
 LIMIT = 17
 WINDOW_S = 300.0
@@ -335,11 +342,11 @@ class Simulator:
             channel: dict[str, Any] = {
                 "channel": number,
                 "channel_label": known.label if known else f"Probe {number}",
-                "enabled": True,
-                "degreetype": _degreetype(box),
-                "last_templog": log,
+                "enabled": True,  # also when nothing is plugged in
                 "alerts": [],
             }
+            if log is not None:  # an empty channel has none of the three, not a null
+                channel |= {"degreetype": log["degreetype"], "current_temp": log["temp"], "last_templog": log}
             # ASSUMPTION F-ALERT: the alert is in the device's unit.
             if known is not None and known.target is not None:
                 channel["alerts"] = [{"temp_min": None, "temp_max": _degrees(box, known.target), "enabled": True}]
@@ -356,8 +363,10 @@ class Simulator:
             "id": 100 + box.number,
             "title": box.title,
             "model": "FBX2D",
+            "model_name": "FireBoard 2 Drive",
             "channel_count": CHANNELS,
             "channels": channels,
+            "latest_temps": self._temps(box),
             "last_battery_reading": round(box.battery(max(self.elapsed, 0)), 3),
             "last_drivelog": self._drivelog(box, self.nested_log_age),
             "device_log": DEVICE_LOG,
@@ -456,25 +465,26 @@ class Simulator:
         raise _Refused(404, "Not found.")
 
     def _session(self, piece: _Piece) -> dict[str, Any]:
-        # ASSUMPTION F-SESSIONS: these names, numeric device ids, and a null end_time while live.
+        # ASSUMPTION F-SESSIONS: these names, a UUID for each device, and a null end_time while live.
         return {
             "id": piece.id,
             "title": piece.run.title,
             "start_time": self._iso(piece.start),
             "end_time": self._iso(piece.end) if self.elapsed >= piece.closes else None,
-            "device_ids": [100 + piece.box.number],
+            "device_ids": [piece.box.uuid],
         }
 
     def _chart(self, piece: _Piece, *, drive: bool) -> list[dict[str, Any]]:
-        # ASSUMPTION F-CHART: one object for each channel, a point a minute.
+        # ASSUMPTION F-CHART: one object for each channel, thinned over the session's whole length so far.
         box, run = piece.box, piece.run
         last = min(piece.end - SAMPLE_S, self.elapsed)
+        step = max(CHART_S, SAMPLE_S * math.ceil((last - piece.start) / CHART_POINTS / SAMPLE_S))
         times: list[float] = []
         at = piece.start
         while at <= last:
             if not _inside(at, box.offline):
                 times.append(at)
-            at += CHART_S
+            at += step
         chart = []
         for probe in run.probes:
             seen = [t for t in times if not _inside(t - run.begin, probe.unplugged)]
@@ -517,9 +527,9 @@ def _pieces(script: Script) -> tuple[_Piece, ...]:
                 else:
                     joined.append((a, b))
             for a, b in joined:
-                while b - a > ROLLOVER_S:
+                while b - a > ROLLOVER_S + ROLLOVER_PAUSE_S:
                     spans.append((a, a + ROLLOVER_S, a + ROLLOVER_S, box, run))
-                    a += ROLLOVER_S
+                    a += ROLLOVER_S + ROLLOVER_PAUSE_S
                 spans.append((a, b, b + CLOSE_S, box, run))
     spans.sort(key=lambda s: (s[0], s[3].number))
     return tuple(_Piece(1001 + n, box, run, a, b, closes) for n, (a, b, closes, box, run) in enumerate(spans))

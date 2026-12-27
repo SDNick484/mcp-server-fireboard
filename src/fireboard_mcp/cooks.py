@@ -21,7 +21,6 @@ import weakref
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
-from itertools import pairwise
 
 from . import analysis, app, lookup, reads
 from .errors import FireBoardError
@@ -95,7 +94,8 @@ def join(sessions: Iterable[Session], devices: Sequence[Device], listed_at: date
         mine.sort(key=lambda m: (m[0].started, m[0].id))
         group = mine[:1]
         for item in mine[1:]:
-            # ASSUMPTION F-SESSIONS: FireBoard's 24 hour rollover ends one session and starts the next at once.
+            # ASSUMPTION F-SESSIONS: FireBoard's 24 hour rollover ends one session and starts the next
+            # within 10 minutes. Seen twice, after about 5 minutes.
             ends = [s.ended for s, _, _ in group]
             last = None if ends[-1] is None else max(e for e in ends if e is not None)
             if last is not None and (item[0].started - last).total_seconds() <= JOIN_S:
@@ -413,11 +413,7 @@ def window(points: Points, start: float, end: float) -> list[tuple[float, float]
 
 def _weights(points: Sequence[tuple[float, float]]) -> list[float]:
     """The time each reading stands for: half way to each neighbor, and nothing across a gap."""
-    weights = [0.0] * len(points)
-    for i, ((a, _), (b, _)) in enumerate(pairwise(points)):
-        if b - a <= analysis.GAP_S:
-            weights[i] += (b - a) / 2
-            weights[i + 1] += (b - a) / 2
+    weights = analysis.time_weights([at for at, _ in points])
     return weights if any(weights) else [1.0] * len(points)
 
 

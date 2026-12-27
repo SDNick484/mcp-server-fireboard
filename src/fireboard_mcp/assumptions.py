@@ -25,6 +25,16 @@ from .registry import unverified as _unverified
 
 __all__ = ["ASSUMPTIONS", "BY_ID", "Assumption", "contradicted", "doctor_lines", "unverified"]
 
+# What each run was, once. A note begins with its run.
+_RUN_1 = (
+    "2026-12-25, FireBoard 2 Drive (FBX2D), version 4.2.34, with no Drive fan and two probes, driven by this "
+    "repo's command line from a Linux laptop, with a person at the device: "
+)
+_RUN_2 = (
+    "2026-12-26 and 27, the same device, version, and probes, left on, driven the same way with reads only, and the "
+    "person away with the app on a phone: "
+)
+
 ASSUMPTIONS: tuple[Assumption, ...] = (
     # One Assumption(...) after another; append new ones at the end.
     Assumption(
@@ -49,15 +59,24 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "F-DEVICES",
         "devices.json is a list of objects with uuid, id, title, model or model_name, channel_count, and channels[] "
         "with channel, channel_label, enabled, and last_templog or latest_temps readings of temp, created, and "
-        "degreetype",
+        "degreetype; an empty channel has no last_templog and no degreetype",
         "other projects' code, by way of the design, section 3",
         "medium",
+        status="hardware-verified",
+        note=_RUN_1
+        + "every field was there with these names and types, model and model_name both, and the readings in "
+        "last_templog and latest_temps. The temperatures were the ones on the screen, as the person read it: "
+        "the same in C, and in F but for a probe that was still warming up. The part about an empty channel was "
+        "added after this run. One device on the account; no other model tried.",
     ),
     Assumption(
         "F-PHANTOM",
         "Channel records outside 1 to channel_count, or repeated, are leftovers and can be dropped",
         "another project's report of 165 leftover channels",
         "medium",
+        note=_RUN_1
+        + "nothing to drop was seen. The device had exactly 6 channel records, 1 to 6, all enabled, also the "
+        "empty ones. It takes an account that has leftovers to settle this.",
     ),
     Assumption(
         "F-SESSIONS",
@@ -66,13 +85,34 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "new one, on the same device, starts within 10 minutes of it; the list holds every session and not one page",
         "other projects' code",
         "medium",
+        note=_RUN_1
+        + "partial. The field names are right, a live session has a null end_time, device_ids holds UUIDs, and "
+        "the list had the one session that the app showed. The session went on after the device was off for "
+        "about 7 minutes. "
+        + _RUN_2
+        + "the first session got an end_time 23 hours, 56 minutes, and 48 seconds after its start, and the next one "
+        "began 5 minutes and 19 seconds later, on the same device. The next rollover came after 24 hours, 3 minutes, "
+        "and 37 seconds, with a pause of 4 minutes and 29 seconds. The server showed the three as one cook. The first "
+        "one's chart held its whole day. The list and the app agreed when there were two. Not seen: a "
+        "list long enough to have pages, and numeric device ids.",
     ),
     Assumption(
         "F-CHART",
-        "chart.json is one object per channel with device, label, degreetype, x (Unix seconds), y, and sometimes "
-        "channel_id, which is the channel number",
+        "chart.json is one object per channel that had a reading, with device, label, degreetype, x (Unix seconds), y, "
+        "and sometimes channel_id, which is the channel number. It is thinned to under 300 points, so in a session "
+        "of a day they are about 5 minutes apart",
         "other projects' code; what channel_id holds is a guess",
         "medium",
+        status="hardware-verified",
+        note=_RUN_1
+        + "both probes had an object with these fields, device was the UUID, and channel_id was 1 and 2. The four "
+        "empty channels had none; the claim used to say one object per channel. All of a chart is in the unit "
+        "that the device is set to now, also the part recorded in the other unit. A chart with no channel_id "
+        "was not seen. "
+        + _RUN_2
+        + "the usual step was 60 seconds up to 5 hours, 120 at 8 and 10, 180 at 12, 185 at 16, 245 at 20, and 305 "
+        "at 23 and in the finished session, with 250 to 299 points from 5 hours on. The claim about thinning was added "
+        "then. A short peak can be missing: 85 F, held for seconds, was not in the chart a day later.",
     ),
     Assumption(
         "F-ALERT",
@@ -80,18 +120,36 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "temp_max on a food probe is the temperature the person is waiting for",
         "other projects' code for the shape; the meaning is our own guess",
         "low",
+        note=_RUN_1
+        + "partial. An alert at 150 F set in the app had this shape. When the device was changed to C the number "
+        "stayed 150.0, the app then showed 150 C, and this server read 150 C too; back in F, the app showed 150 "
+        "F. So the number is relabeled and not converted. "
+        + _RUN_2
+        + "with one alert at 67 F, the phone got 'High Temp: 67.1' within about 2 minutes of the first 67.0 that this "
+        "server read, and no earlier one was reported. An alert of 64 F seems to have come again 30 minutes "
+        "after it was passed, its minutes_repeat. The alert went over to the new session at the rollover. The "
+        "device's own degreetype is no unit for an alert: it still said C a day after the change back to F. Not seen: "
+        "the temperature at which an alert goes off in C, and whether an alert is what a person is waiting for.",
     ),
     Assumption(
         "F-BATTERY",
-        "last_battery_reading is a fraction or a percentage, told apart by its size",
+        "last_battery_reading is a fraction of a full battery, from 0 to 1",
         "our own guess",
         "low",
+        status="hardware-verified",
+        note=_RUN_1
+        + "0.129 about 8 minutes after the app showed 11%, then 0.155, 0.181, 0.320, and 0.324 while it charged. "
+        "The claim used to allow a percentage as well, which was not seen. The parser still reads a value over "
+        "1 as one. A full battery was not seen.",
     ),
     Assumption(
         "F-DRIVE-EMPTY",
         "drivelog.json answers {} when there is no Drive, its log is stale, or possibly when the Drive is idle",
         "another project's code",
         "medium",
+        note=_RUN_1
+        + "partial. It answered {} with nothing in the fan port, and with the device off, and last_drivelog was "
+        "null both times. Not seen: a Drive that is off, idle, or running.",
     ),
     Assumption(
         "F-DRIVE-SCALE",
@@ -123,12 +181,22 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "A token lasts until it is revoked, so one that got a 401 never works again",
         "docs.fireboard.io/app/app-api/ documents no expiry",
         "medium",
+        note=_RUN_1 + "partial. The token of that day's login still worked 46 hours later, and is still in use. Not "
+        "seen: how long it lasts, and whether another login ends it.",
     ),
     Assumption(
         "F-CHART-LIVE",
         "The chart of a live session is up to date within a few minutes and holds the session from its start",
         "our own guess; the design, section 2",
         "low",
+        status="hardware-verified",
+        note=_RUN_1
+        + "with a session 22 minutes old, the first point was at its start_time and the last within 3 seconds of "
+        "the newest reading (15 in a later one). A probe plugged in later began when the person had plugged it "
+        "in. The same start was there 48 minutes in, after the device had been off for a while. "
+        + _RUN_2
+        + "up to 23 hours into a session, the chart still began at its start, and its last point was 7 to 232 seconds "
+        "old, the oldest where the points were furthest apart (F-CHART).",
     ),
     Assumption(
         "F-WRITE-TARGET",

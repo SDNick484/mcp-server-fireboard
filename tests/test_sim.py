@@ -6,6 +6,7 @@ import asyncio
 import json
 import re
 from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -188,6 +189,19 @@ async def test_the_shapes_are_the_fixtures_shapes(cook):
     assert_shaped(await get(sim, "/api/v1/sessions/1001/chart.json?drive=1"), fixture_shape("chart_"))
 
 
+async def test_an_empty_channel_and_a_session_look_as_they_did_on_a_real_device():
+    sim = Simulator("probe-unplugged")
+    sim.goto("unplugged")
+    (box,) = await get(sim, DEVICES)
+    empty, probe = box["channels"][0], box["channels"][1]
+    assert set(empty) == {"channel", "channel_label", "enabled", "alerts"} and empty["enabled"] is True
+    assert set(probe) - set(empty) == {"degreetype", "last_templog", "current_temp"}
+    assert 1 not in [t["channel"] for t in box["latest_temps"]]
+    assert box["latest_temps"] == await get(sim, f"/api/v1/devices/{U1}/temps.json")
+    (session,) = await get(sim, "/api/v1/sessions.json")
+    assert session["device_ids"] == [U1]
+
+
 # --- the cooks --------------------------------------------------------------------------------
 
 
@@ -285,10 +299,19 @@ async def test_the_26_hour_cook_is_two_sessions_with_one_after_the_other():
     assert [s["id"] for s in await get(sim, "/api/v1/sessions.json")] == [1001]
     sim.goto("done")
     (second, first), _ = parse_sessions(await get(sim, "/api/v1/sessions.json"))
-    assert (first.id, first.ended - first.started) == (1001, second.started - first.started)
+    # As a real FireBoard did it: a little under 24 hours, and then a pause that is in neither chart.
+    assert (first.id, (first.ended - first.started).total_seconds()) == (1001, 86208)
+    assert (second.started - first.ended).total_seconds() == 319
     assert (second.ended - first.started).total_seconds() == 26 * 3600
     both = (await chart(sim, 1001))["Brisket"] + (await chart(sim, 1002))["Brisket"]
-    assert len(both) == 26 * 60 and both[-1][1] > 200
+    assert both[-1][1] > 200
+
+
+@pytest.mark.parametrize(("hours", "seconds"), [(2, 60), (5, 65), (12, 155), (23, 295)])
+async def test_a_long_session_has_a_thinner_chart(hours, seconds):
+    sim = Simulator("long-cook", at=hours * 3600)
+    points = (await chart(sim, 1001))["Brisket"]
+    assert {b[0] - a[0] for a, b in pairwise(points)} == {seconds} and len(points) <= 286
 
 
 async def test_the_history_has_finished_cooks_to_compare_with():

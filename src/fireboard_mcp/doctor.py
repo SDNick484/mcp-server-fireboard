@@ -172,6 +172,8 @@ _DEVICE: dict[str, Any] = {
     "model_name": "model",
     "channel_count": "channel",
     "last_battery_reading": "share",
+    "degreetype": "unit",
+    "last_templog": "time",
     "channels": [
         {
             "channel": "channel",
@@ -180,7 +182,7 @@ _DEVICE: dict[str, Any] = {
             "degreetype": "unit",
             "current_temp": "degrees",
             "last_templog": _READING,
-            "alerts": [{"temp_min": "degrees", "temp_max": "degrees", "enabled": "flag"}],
+            "alerts": [{"channel": "channel", "temp_min": "degrees", "temp_max": "degrees", "enabled": "flag"}],
         }
     ],
     "latest_temps": [_READING],
@@ -230,7 +232,7 @@ _WORDS = {
     "label": ("drive", "drive output", "fan", "fan output"),
 }
 _ALL_WORDS = frozenset(word for words in _WORDS.values() for word in words)
-_MODELS = ("FBX11", "FBX11D", "FBX11E", "FBX2", "FBX2D", "YS640", "YS640S")
+_MODELS = ("FBX11", "FBX11D", "FBX11E", "FBX2", "FBX2D", "FireBoard 2 Drive", "YS640", "YS640S")
 
 _UUID_TEXT = re.compile(r"[0-9a-fA-F]{8}(?:-?[0-9a-fA-F]{4}){3}-?[0-9a-fA-F]{12}")
 _DIGITS = re.compile(r"[0-9]{1,19}")

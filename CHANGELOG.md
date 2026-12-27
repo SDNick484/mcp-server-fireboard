@@ -25,3 +25,7 @@
 - Home Assistant entities over MQTT, published by `track`: probes, finish times, the Drive, and problems. It only publishes.
 - The server instructions point to `fireboard_get_cook` for a live cook, and the README is rewritten in one order, with troubleshooting, simulator examples that a test runs, and how the server follows the common MCP practices.
 - `doctor --dump DIR` records one of each documented read in a new private directory, scrubbed by an allow-list, for test fixtures. The hardware checklist has steps 1 to 6.
+- The first run on a real device, a FireBoard 2 Drive with no fan: the device list, the battery, and the chart of a live session are as assumed (`F-DEVICES`, `F-BATTERY`, `F-CHART`, and `F-CHART-LIVE`). Partly seen: `F-SESSIONS`, `F-ALERT`, `F-TOKEN`, and `F-DRIVE-EMPTY`. The call limit and everything the Drive fan does are still untried.
+- Known gap, found in that run: while a FireBoard is off, its alerts have no unit, so a past cook has no target from one.
+- Fixed, found in that run: a cook over about 12 hours lost its finish time, its rate, and its comparison unless `track` ran, because FireBoard thins the chart of a long session to a point every few minutes. The simulator does the same now, and rolls a session over as the device did.
+- Known gap, found in that run: without `track`, a live cook over 24 hours counts its elapsed time from FireBoard's new session.

@@ -49,6 +49,50 @@ def codes(found):
     return [p.code for p in found]
 
 
+# --- FireBoard's chart of a long cook ---------------------------------------------------------------------------
+def thinned(f, minutes, seconds):
+    """What a chart holds when FireBoard has thinned it: seen up to 305 seconds apart, with a point missing at times."""
+    points = curve(f, minutes, every=seconds / 60)
+    return [p for i, p in enumerate(points) if (len(points) - i) % 40 != 20] + [(at(minutes), float(f(minutes)))]
+
+
+@pytest.mark.parametrize("seconds", [60, 120, 185, 245, 305])
+def test_a_thinned_chart_still_gives_a_rate_a_finish_and_the_pit(seconds):
+    food, pit = thinned(lambda m: 60 + m / 12, 1380, seconds), thinned(lambda m: 250, 1380, seconds)
+    now = at(1380)
+    assert rate(food, now).f_per_hour == pytest.approx(5, abs=0.01)
+    found = eta(food, 190, pit, now)
+    assert found.reason is None and found.earliest.timestamp() < now + 3 * HOUR < found.latest.timestamp()
+    assert stability(pit, 250, now).state == "holding"
+
+
+@pytest.mark.parametrize("wild", [32.0, 500.0])
+def test_one_wild_reading_does_not_move_a_thinned_rate(wild):
+    points = thinned(lambda m: 60 + m / 12, 1380, 305)
+    points[-3] = (points[-3][0], wild)
+    assert rate(points, at(1380)).f_per_hour == pytest.approx(5, abs=0.5)
+
+
+def test_a_stall_shows_in_a_thinned_chart():
+    food, pit = thinned(lambda m: 160, 1380, 305), thinned(lambda m: 250, 1380, 305)
+    assert stalled(food, pit, at(1380)) and eta(food, 203, pit, at(1380)).reason == "stalled"
+
+
+def test_a_real_silence_splits_a_thinned_chart_and_a_dense_one():
+    thin, dense = thinned(lambda m: 100, 600, 305), flat(100, 600)
+    for points, silent in ((thin, 13), (dense, 6)):
+        later = [(t + 600 * MIN + silent * MIN, v + 50) for t, v in points]
+        assert rate(points + later, at(600 + silent + 5)) is None
+        assert compare(points + later, T0, points, T0, (600 + silent / 2) * MIN) is None
+
+
+def test_two_thinned_cooks_compare_at_any_moment():
+    one, other = (thinned(lambda m, r=r: 60 + m / r, 1380, 305) for r in (12, 10))
+    for minutes in range(10, 1380, 7):
+        found = compare(one, T0, other, T0, minutes * MIN)
+        assert found is not None and found.earlier_f == pytest.approx(60 + minutes / 10)
+
+
 # --- rate ---------------------------------------------------------------------------------------
 def test_rate_of_a_steady_rise():
     found = rate(curve(lambda m: 100 + m / 5, 60), at(60))

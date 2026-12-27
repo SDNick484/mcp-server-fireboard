@@ -14,9 +14,10 @@ Not affiliated with FireBoard Labs.
 
 ## Status
 
-> **Pre-release. Nothing here has been checked on hardware.** It is tested only against a simulated FireBoard
-> cloud, and what it assumes about the real one is listed under [Verification status](#verification-status). The two
-> Drive tools are experimental. There is no release, and the package is not on PyPI. The design is
+> **Pre-release. Only part of the reading side has been checked on hardware:** devices, probe readings, the battery,
+> session charts, and the 24 hour rollover, on one FireBoard 2 Drive with no fan attached (2026-12-25 to 27). The call
+> limit and everything about the Drive fan are tested only against a simulated FireBoard cloud. What is assumed about
+> the real one is listed under [Verification status](#verification-status). The two Drive tools are experimental. There is no release, and the package is not on PyPI. The design is
 > [docs/specs/v1.md](docs/specs/v1.md).
 
 ## One installation for each network
@@ -165,6 +166,10 @@ profile's channel, else a probe whose label holds pit, grill, ambient, smoker, e
 
 A probe target is separate from the Drive: it is what finish times and Home Assistant count toward. Where you set none,
 an alert that FireBoard has on a food probe is used.
+
+**Check your alerts after you change the unit on the device.** FireBoard keeps an alert's number and does not convert
+it: an alert at 150 F becomes 150 C, in its app too, and this server counts toward the same number. While a FireBoard is
+off, its alerts cannot be read, so a past cook then shows no target.
 
 ## Who may call what
 
@@ -449,6 +454,8 @@ Start with `fireboard_get_status` (or `call get_status`), which answers even whe
 | `unknown_device`, `unknown_probe`, or `unknown_cook` | The message lists close or valid names. A write takes only an exact name, or a channel number for a probe |
 | `stale` is true | The device is off or offline, or no probe is plugged in. `stale_reason` says why |
 | No rate or finish time | Trends need 10 minutes of unbroken readings, and a finish time needs a target. Run `track`; the result gives the reason |
+| The rate is slow to change on a long cook | Without `track`, history comes from FireBoard's chart, which has a point only every 5 minutes after a day. Run `track` from the start |
+| The cook's elapsed time starts again after a day | FireBoard starts a new session after 24 hours, and without `track` the live cook knows only that one. `list_cooks` has the whole cook |
 | The pit probe is not known | Add a [cooker profile](#cooker-profiles), or label the probe Pit in the FireBoard app |
 | `writes_disabled` | Set `FIREBOARD_ALLOW_WRITES=1`, after reading [The Drive tools](#the-drive-tools) |
 | `no_cooker_profile` or `unknown_cooker` | Fix `config.json`; `get_status` lists the profiles it loaded and what is wrong with the others |
@@ -460,28 +467,28 @@ Start with `fireboard_get_status` (or `call get_status`), which answers even whe
 
 ## Verification status
 
-What the server relies on about FireBoard that real hardware has not confirmed yet. The ids are in
-`src/fireboard_mcp/assumptions.py`, and [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) says how each one is
-checked.
+What the server relies on about FireBoard, and whether real hardware has confirmed it. The ids are in
+`src/fireboard_mcp/assumptions.py`, with what was seen, and [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) says how
+each one is checked.
 
 | Assumption | Confidence | Status |
 | --- | --- | --- |
 | `F-LIMIT-ALL` | medium | simulator-only |
 | `F-LIMIT-APP` | low | simulator-only |
 | `F-BLOCK` | medium | simulator-only |
-| `F-DEVICES` | medium | simulator-only |
+| `F-DEVICES` | medium | hardware-verified |
 | `F-PHANTOM` | medium | simulator-only |
 | `F-SESSIONS` | medium | simulator-only |
-| `F-CHART` | medium | simulator-only |
+| `F-CHART` | medium | hardware-verified |
 | `F-ALERT` | low | simulator-only |
-| `F-BATTERY` | low | simulator-only |
+| `F-BATTERY` | low | hardware-verified |
 | `F-DRIVE-EMPTY` | medium | simulator-only |
 | `F-DRIVE-SCALE` | medium | simulator-only |
 | `F-DRIVE-MODE` | low | simulator-only |
 | `F-CHART-DRIVE` | low | simulator-only |
 | `F-DRIVE-NESTED` | low | simulator-only |
 | `F-TOKEN` | medium | simulator-only |
-| `F-CHART-LIVE` | low | simulator-only |
+| `F-CHART-LIVE` | low | hardware-verified |
 | `F-WRITE-TARGET` | medium | simulator-only |
 | `F-WRITE-OFF` | medium | simulator-only |
 | `F-WRITE-CHANNEL` | medium | simulator-only |

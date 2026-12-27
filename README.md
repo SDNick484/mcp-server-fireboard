@@ -14,9 +14,9 @@ Not affiliated with FireBoard Labs.
 
 ## Status
 
-> **Pre-release. Only part of the reading side has been checked on hardware:** devices, probe readings, the battery, and
-> the chart of a live session, on one FireBoard 2 Drive with no fan attached (2026-12-25). Past sessions, the call
-> limit, and everything about the Drive fan are tested only against a simulated FireBoard cloud. What is assumed about
+> **Pre-release. Only part of the reading side has been checked on hardware:** devices, probe readings, the battery,
+> session charts, and one 24 hour rollover, on one FireBoard 2 Drive with no fan attached (2026-12-25 to 27). The call
+> limit and everything about the Drive fan are tested only against a simulated FireBoard cloud. What is assumed about
 > the real one is listed under [Verification status](#verification-status). The two Drive tools are experimental. There is no release, and the package is not on PyPI. The design is
 > [docs/specs/v1.md](docs/specs/v1.md).
 
@@ -454,6 +454,8 @@ Start with `fireboard_get_status` (or `call get_status`), which answers even whe
 | `unknown_device`, `unknown_probe`, or `unknown_cook` | The message lists close or valid names. A write takes only an exact name, or a channel number for a probe |
 | `stale` is true | The device is off or offline, or no probe is plugged in. `stale_reason` says why |
 | No rate or finish time | Trends need 10 minutes of unbroken readings, and a finish time needs a target. Run `track`; the result gives the reason |
+| The rate is slow to change on a long cook | Without `track`, history comes from FireBoard's chart, which has a point only every 5 minutes after a day. Run `track` from the start |
+| The cook's elapsed time starts again after a day | FireBoard starts a new session after 24 hours, and without `track` the live cook knows only that one. `list_cooks` has the whole cook |
 | The pit probe is not known | Add a [cooker profile](#cooker-profiles), or label the probe Pit in the FireBoard app |
 | `writes_disabled` | Set `FIREBOARD_ALLOW_WRITES=1`, after reading [The Drive tools](#the-drive-tools) |
 | `no_cooker_profile` or `unknown_cooker` | Fix `config.json`; `get_status` lists the profiles it loaded and what is wrong with the others |

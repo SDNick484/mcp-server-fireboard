@@ -30,6 +30,10 @@ _RUN_1 = (
     "2026-12-25, FireBoard 2 Drive (FBX2D), version 4.2.34, with no Drive fan and two probes, driven by this "
     "repo's command line from a Linux laptop, with a person at the device: "
 )
+_RUN_2 = (
+    "2026-12-26 and 27, the same device, version, and probes, left on, driven the same way with reads only, and the "
+    "person away with the app on a phone: "
+)
 
 ASSUMPTIONS: tuple[Assumption, ...] = (
     # One Assumption(...) after another; append new ones at the end.
@@ -84,13 +88,17 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         note=_RUN_1
         + "partial. The field names are right, a live session has a null end_time, device_ids holds UUIDs, and "
         "the list had the one session that the app showed. The session went on after the device was off for "
-        "about 7 minutes. Not seen: a finished session, the 24 hour rollover, and a list long enough to have "
-        "pages.",
+        "about 7 minutes. "
+        + _RUN_2
+        + "the first session got an end_time 23 hours, 56 minutes, and 48 seconds after its start, and the next one "
+        "began 5 minutes and 19 seconds later, on the same device. The first one's chart held its whole day. Both "
+        "were in the list and in the app. Not seen: a list long enough to have pages, and numeric device ids.",
     ),
     Assumption(
         "F-CHART",
         "chart.json is one object per channel that had a reading, with device, label, degreetype, x (Unix seconds), y, "
-        "and sometimes channel_id, which is the channel number",
+        "and sometimes channel_id, which is the channel number. It is thinned to under 300 points, so in a session "
+        "of a day they are about 5 minutes apart",
         "other projects' code; what channel_id holds is a guess",
         "medium",
         status="hardware-verified",
@@ -98,7 +106,11 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         + "both probes had an object with these fields, device was the UUID, and channel_id was 1 and 2. The four "
         "empty channels had none; the claim used to say one object per channel. All of a chart is in the unit "
         "that the device is set to now, also the part recorded in the other unit. A chart with no channel_id "
-        "was not seen.",
+        "was not seen. "
+        + _RUN_2
+        + "the usual step was 60 seconds up to 5 hours, 120 at 8 and 10, 180 at 12, 185 at 16, 245 at 20, and 305 "
+        "at 23 and in the finished session, with 250 to 299 points from 5 hours on. The claim about thinning was added "
+        "then. A short peak can be missing: 85 F, held for seconds, was not in the chart a day later.",
     ),
     Assumption(
         "F-ALERT",
@@ -109,8 +121,13 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         note=_RUN_1
         + "partial. An alert at 150 F set in the app had this shape. When the device was changed to C the number "
         "stayed 150.0, the app then showed 150 C, and this server read 150 C too; back in F, the app showed 150 "
-        "F. So the number is relabeled and not converted. Not seen: the temperature at which the alert goes off "
-        "after a change of unit, and whether an alert is what a person is waiting for.",
+        "F. So the number is relabeled and not converted. "
+        + _RUN_2
+        + "with one alert at 67 F, the phone got 'High Temp: 67.1' within about 2 minutes of the first 67.0 that this "
+        "server read, and no earlier one was reported. An alert of 64 F seems to have come again 30 minutes "
+        "after it was passed, its minutes_repeat. The alert went over to the new session at the rollover. The "
+        "device's own degreetype is no unit for an alert: it still said C a day after the change back to F. Not seen: "
+        "the temperature at which an alert goes off in C, and whether an alert is what a person is waiting for.",
     ),
     Assumption(
         "F-BATTERY",
@@ -162,8 +179,7 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "A token lasts until it is revoked, so one that got a 401 never works again",
         "docs.fireboard.io/app/app-api/ documents no expiry",
         "medium",
-        note=_RUN_1
-        + "partial. The token of that day's login worked all through the run, over an hour. Still in use; not "
+        note=_RUN_1 + "partial. The token of that day's login still worked 46 hours later, and is still in use. Not "
         "seen: how long it lasts, and whether another login ends it.",
     ),
     Assumption(
@@ -175,8 +191,10 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         note=_RUN_1
         + "with a session 22 minutes old, the first point was at its start_time and the last within 3 seconds of "
         "the newest reading (15 in a later one). A probe plugged in later began when the person had plugged it "
-        "in. The same start was there 48 minutes in, after the device had been off for a while. No session "
-        "longer than about an hour was tried.",
+        "in. The same start was there 48 minutes in, after the device had been off for a while. "
+        + _RUN_2
+        + "up to 23 hours into a session, the chart still began at its start, and its last point was 7 to 232 seconds "
+        "old, the oldest where the points were furthest apart (F-CHART).",
     ),
     Assumption(
         "F-WRITE-TARGET",

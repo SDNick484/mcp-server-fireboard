@@ -150,7 +150,7 @@ async def fireboard_list_cooks(
     limit: Annotated[int, Field(description="How many cooks to return.", ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
 ) -> CookList:
     """Returns past and live cooks, newest first: id, title, device, start and end (UTC), and length in minutes.
-    FireBoard's sessions that follow each other within 10 minutes are one cook, so a cook over 24 hours is one.
+    FireBoard's sessions that follow each other within 20 minutes are one cook, so a cook over 24 hours is one.
 
     Use it when asked "what have we cooked lately?", "when did we last do a brisket?", or "how long did it take?",
     and to get the id that fireboard_get_cook_history takes.

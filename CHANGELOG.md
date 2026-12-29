@@ -29,3 +29,4 @@
 - Known gap, found in that run: while a FireBoard is off, its alerts have no unit, so a past cook has no target from one.
 - Fixed, found in that run: a cook over about 12 hours lost its finish time, its rate, and its comparison unless `track` ran, because FireBoard thins the chart of a long session to a point every few minutes. The simulator does the same now, and rolls a session over as the device did.
 - Known gap, found in that run: without `track`, a live cook over 24 hours counts its elapsed time from FireBoard's new session.
+- Fixed, found a day later: a pause of up to 20 minutes between two sessions is a rollover, and no longer only 10. A real FireBoard paused for 9 minutes and 11 seconds, and a little more would have split the cook in two.

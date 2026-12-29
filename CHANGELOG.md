@@ -32,3 +32,4 @@
 - Fixed, found a day later: a pause of up to 20 minutes between two sessions is a rollover, and no longer only 10. A real FireBoard paused for 9 minutes and 11 seconds, and a little more would have split the cook in two.
 - `F-SESSIONS` is now verified on that device, over three rollovers. Whether a long list of sessions comes in pages is its own assumption, `F-SESSIONS-ALL`, still unchecked.
 - `F-ALERT` is now verified on that device: an alert goes off in the unit that the device is set to, in Fahrenheit and in Celsius.
+- The call limit was tried on that device's account: 21 reads in 20 seconds were all answered, where FireBoard documents 17 calls in 5 minutes. The server keeps to the documented limit, and `F-LIMIT-ALL`, `F-LIMIT-APP`, and `F-BLOCK` stay unchecked.

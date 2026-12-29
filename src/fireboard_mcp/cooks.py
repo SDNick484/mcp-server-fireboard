@@ -127,6 +127,7 @@ def join(sessions: Iterable[Session], devices: Sequence[Device], listed_at: date
 
 async def listed() -> tuple[list[Listed], reads.Freshness]:
     """Every cook FireBoard lists. No call when the stored list is under 10 minutes old, else one."""
+    # ASSUMPTION F-SESSIONS-ALL: that is every cook there is. With pages, the older ones would be missing here.
     source = app.get_source()
     # The stored devices turn a numeric id into a device, and a day old is good enough for that. A session that names
     # an unknown one and began after they were fetched asks for them again. They come first, so that the answer's

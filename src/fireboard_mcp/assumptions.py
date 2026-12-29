@@ -34,6 +34,7 @@ _RUN_2 = (
     "2026-12-26 and 27, the same device, version, and probes, left on, driven the same way with reads only, and the "
     "person away with the app on a phone: "
 )
+_RUN_3 = "2026-12-28, the same device and probes, still left on, driven the same way with reads only: "
 
 ASSUMPTIONS: tuple[Assumption, ...] = (
     # One Assumption(...) after another; append new ones at the end.
@@ -80,21 +81,24 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
     ),
     Assumption(
         "F-SESSIONS",
-        "sessions.json is a list with id, title, start_time or created, end_time (null means live), and device_ids "
-        "or devices holding numeric ids or UUIDs; at the 24 hour rollover end_time is set on the old session and the "
-        "new one, on the same device, starts within 10 minutes of it; the list holds every session and not one page",
+        "sessions.json is a list with id, title, start_time and created, end_time (null means live), and device_ids "
+        "holding the UUID of each device; after about 24 hours end_time is set on the session, and a new one starts "
+        "on the same device within 20 minutes",
         "other projects' code",
         "medium",
+        status="hardware-verified",
         note=_RUN_1
-        + "partial. The field names are right, a live session has a null end_time, device_ids holds UUIDs, and "
-        "the list had the one session that the app showed. The session went on after the device was off for "
-        "about 7 minutes. "
+        + "the field names are right, a live session has a null end_time, and device_ids holds UUIDs. The session "
+        "went on after the device was off for about 7 minutes. "
         + _RUN_2
         + "the first session got an end_time 23 hours, 56 minutes, and 48 seconds after its start, and the next one "
         "began 5 minutes and 19 seconds later, on the same device. The next rollover came after 24 hours, 3 minutes, "
-        "and 37 seconds, with a pause of 4 minutes and 29 seconds. The server showed the three as one cook. The first "
-        "one's chart held its whole day. The list and the app agreed when there were two. Not seen: a "
-        "list long enough to have pages, and numeric device ids.",
+        "and 37 seconds, with a pause of 4 minutes and 29 seconds. The first one's chart held its whole day. "
+        + _RUN_3
+        + "the third rollover came after 23 hours, 59 minutes, and 31 seconds, with a pause of 9 minutes and 11 "
+        "seconds. The claim used to say 10 minutes, which left 49 seconds to spare, so it and the server now say 20. "
+        "The server showed the four sessions as one cook. Not seen: numeric device ids or a devices field, which "
+        "other projects' code reads and the parser still accepts, and one session with two devices.",
     ),
     Assumption(
         "F-CHART",
@@ -181,7 +185,7 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "A token lasts until it is revoked, so one that got a 401 never works again",
         "docs.fireboard.io/app/app-api/ documents no expiry",
         "medium",
-        note=_RUN_1 + "partial. The token of that day's login still worked 46 hours later, and is still in use. Not "
+        note=_RUN_1 + "partial. The token of that day's login still worked 80 hours later, and is still in use. Not "
         "seen: how long it lasts, and whether another login ends it.",
     ),
     Assumption(
@@ -263,6 +267,17 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "Pulling the control probe while the fan is running stops the fan",
         "docs.fireboard.io/drive/: without a probe in the control channel the fan speed is 0%",
         "medium",
+    ),
+    Assumption(
+        "F-SESSIONS-ALL",
+        "sessions.json holds every session of the account, and not only the first page of them",
+        "other projects' code",
+        "medium",
+        note=_RUN_2
+        + "partial. The list and the app agreed when there were two sessions. "
+        + _RUN_3
+        + "it held all four that this device had made. The answer is a bare list, with no count and no link to more. "
+        "It takes an account with a long list of sessions to settle this.",
     ),
 )
 

@@ -31,3 +31,4 @@
 - Known gap, found in that run: without `track`, a live cook over 24 hours counts its elapsed time from FireBoard's new session.
 - Fixed, found a day later: a pause of up to 20 minutes between two sessions is a rollover, and no longer only 10. A real FireBoard paused for 9 minutes and 11 seconds, and a little more would have split the cook in two.
 - `F-SESSIONS` is now verified on that device, over three rollovers. Whether a long list of sessions comes in pages is its own assumption, `F-SESSIONS-ALL`, still unchecked.
+- `F-ALERT` is now verified on that device: an alert goes off in the unit that the device is set to, in Fahrenheit and in Celsius.

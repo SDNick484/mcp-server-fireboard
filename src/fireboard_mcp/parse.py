@@ -257,8 +257,8 @@ def _channel(entry: dict[str, Any], number: int, latest: Reading | None, now: da
 
 def _alert_max(alerts: Any, reading: Reading | None, unit: Unit | None, now: datetime, source: str) -> Reading | None:
     """The one enabled alert's ``temp_max`` above the current temperature; None when there are none or several."""
-    # ASSUMPTION F-ALERT: an alert is in the channel's unit, and its temp_max is what the person is waiting for. The
-    # number stays when the device's unit changes, so 150 F becomes 150 C, in FireBoard's app too.
+    # ASSUMPTION F-ALERT: an alert is in the channel's unit, and goes off over its temp_max. The number stays when
+    # the device's unit changes, so 150 F becomes 150 C, in FireBoard's app too.
     unit = reading.unit if reading else unit
     if unit is None:
         return None

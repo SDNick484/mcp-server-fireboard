@@ -15,7 +15,7 @@ Not affiliated with FireBoard Labs.
 ## Status
 
 > **Pre-release. Only part of the reading side has been checked on hardware:** devices, probe readings, the battery,
-> session charts, and the 24 hour rollover, on one FireBoard 2 Drive with no fan attached (2026-12-25 to 28). The call
+> session charts, alerts, and the 24 hour rollover, on one FireBoard 2 Drive with no fan attached (2026-12-25 to 29). The call
 > limit and everything about the Drive fan are tested only against a simulated FireBoard cloud. What is assumed about
 > the real one is listed under [Verification status](#verification-status). The two Drive tools are experimental. There is no release, and the package is not on PyPI. The design is
 > [docs/specs/v1.md](docs/specs/v1.md).
@@ -480,7 +480,7 @@ each one is checked.
 | `F-PHANTOM` | medium | simulator-only |
 | `F-SESSIONS` | medium | hardware-verified |
 | `F-CHART` | medium | hardware-verified |
-| `F-ALERT` | low | simulator-only |
+| `F-ALERT` | low | hardware-verified |
 | `F-BATTERY` | low | hardware-verified |
 | `F-DRIVE-EMPTY` | medium | simulator-only |
 | `F-DRIVE-SCALE` | medium | simulator-only |

@@ -499,7 +499,7 @@ async def target_of(listed_cook: Listed, probe: Probe) -> tuple[float, str] | No
         for target in targets:
             if target.channel == probe.channel:
                 return reads.to_f(target.value, target.unit), "set_here"
-    # ASSUMPTION F-ALERT: an alert's temp_max is what the person is waiting for. It is today's alert, not the cook's.
+    # ASSUMPTION F-ALERT: an alert is in the channel's unit. It is today's alert, not the cook's.
     if channel.alert_max is None:
         return None
     return reads.to_f(channel.alert_max.value, channel.alert_max.unit), "fireboard_alert_today"

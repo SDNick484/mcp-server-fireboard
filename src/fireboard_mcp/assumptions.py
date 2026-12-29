@@ -35,6 +35,7 @@ _RUN_2 = (
     "person away with the app on a phone: "
 )
 _RUN_3 = "2026-12-28, the same device and probes, still left on, driven the same way with reads only: "
+_RUN_4 = "2026-12-29, the same device and probes, driven the same way with reads only, with a person at the device: "
 
 ASSUMPTIONS: tuple[Assumption, ...] = (
     # One Assumption(...) after another; append new ones at the end.
@@ -120,20 +121,26 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
     ),
     Assumption(
         "F-ALERT",
-        "A channel's alerts are a list of temp_min, temp_max, and enabled in the channel's unit, and an enabled "
-        "temp_max on a food probe is the temperature the person is waiting for",
+        "A channel's alerts are a list of temp_min, temp_max, and enabled, with the numbers in the unit that the "
+        "device is set to now, and an enabled alert goes off when the probe is over its temp_max",
         "other projects' code for the shape; the meaning is our own guess",
         "low",
-        note=_RUN_1
-        + "partial. An alert at 150 F set in the app had this shape. When the device was changed to C the number "
+        status="hardware-verified",
+        note=_RUN_1 + "an alert at 150 F set in the app had this shape. When the device was changed to C the number "
         "stayed 150.0, the app then showed 150 C, and this server read 150 C too; back in F, the app showed 150 "
         "F. So the number is relabeled and not converted. "
         + _RUN_2
         + "with one alert at 67 F, the phone got 'High Temp: 67.1' within about 2 minutes of the first 67.0 that this "
         "server read, and no earlier one was reported. An alert of 64 F seems to have come again 30 minutes "
         "after it was passed, its minutes_repeat. The alert went over to the new session at the rollover. The "
-        "device's own degreetype is no unit for an alert: it still said C a day after the change back to F. Not seen: "
-        "the temperature at which an alert goes off in C, and whether an alert is what a person is waiting for.",
+        "device's own degreetype is no unit for an alert: it still said C a day after the change back to F. "
+        + _RUN_4
+        + "with the device in C and an alert at 26, the phone got 'High Temp: 26.8', '30.1', and '29.0', each with the "
+        "probe over 26 C. None came in the 12 minutes that it was at 19 to 24 C, which is over 26 F. The last came "
+        "within 2 minutes of passing 26, and about 16 minutes after the one before, so an alert that went off is "
+        "ready again once the probe is under its number. The claim used to add that the alert is what the person is "
+        "waiting for. That is this server's choice and nothing FireBoard says, so it is in the design now. Not seen: "
+        "temp_min, and several alerts on one channel going off.",
     ),
     Assumption(
         "F-BATTERY",

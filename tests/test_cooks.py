@@ -97,20 +97,30 @@ def test_sessions_are_joined_whatever_order_they_arrive_in():
 
 
 def test_a_cook_that_could_still_roll_over_is_not_final():
-    (soon,) = cooks.join([session(1, 0, 24)], DEVICES, T0 + timedelta(hours=24, minutes=9))
-    (later,) = cooks.join([session(1, 0, 24)], DEVICES, T0 + timedelta(hours=24, minutes=10))
+    (soon,) = cooks.join([session(1, 0, 24)], DEVICES, T0 + timedelta(hours=24, minutes=19))
+    (later,) = cooks.join([session(1, 0, 24)], DEVICES, T0 + timedelta(hours=24, minutes=20))
     assert (soon.final, later.final) == (False, True)
 
 
-def test_the_two_rollovers_that_a_real_fireboard_made_are_one_live_cook():
+def test_the_three_rollovers_that_a_real_fireboard_made_are_one_live_cook():
     ended = T0 + timedelta(hours=23, minutes=56, seconds=48)
     first = Session(1, "Cook", T0, ended, ("101",))
     began = ended + timedelta(minutes=5, seconds=19)
     ended = began + timedelta(hours=24, minutes=3, seconds=37)
     second = Session(2, "Cook", began, ended, ("101",))
-    third = Session(3, "Cook", ended + timedelta(minutes=4, seconds=29), None, ("101",))
-    (one,) = cooks.join([third, second, first], DEVICES, None)
-    assert (one.live, one.cook.started, [s.id for s in one.cook.sessions]) == (True, T0, [1, 2, 3])
+    began = ended + timedelta(minutes=4, seconds=29)
+    ended = began + timedelta(hours=23, minutes=59, seconds=31)
+    third = Session(3, "Cook", began, ended, ("101",))
+    fourth = Session(4, "Cook", ended + timedelta(minutes=9, seconds=11), None, ("101",))
+    (one,) = cooks.join([fourth, third, second, first], DEVICES, None)
+    assert (one.live, one.cook.started, [s.id for s in one.cook.sessions]) == (True, T0, [1, 2, 3, 4])
+
+
+@pytest.mark.parametrize(("pause", "count"), [(551, 1), (15 * 60, 1), (20 * 60, 1), (20 * 60 + 1, 2)])
+def test_a_pause_of_up_to_20_minutes_is_a_rollover_and_a_longer_one_is_a_new_cook(pause, count):
+    ended = T0 + timedelta(hours=24)
+    later = Session(2, "Cook", ended + timedelta(seconds=pause), None, ("101",))
+    assert len(cooks.join([Session(1, "Cook", T0, ended, ("101",)), later], DEVICES, None)) == count
 
 
 def test_a_session_on_two_devices_is_a_cook_on_each_with_its_own_id():

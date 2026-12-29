@@ -31,7 +31,7 @@ from .store import DAY_S, FinishedCook, StateUnavailable
 
 log = logging.getLogger(__name__)
 
-JOIN_S = 10 * 60  # a session that starts this soon after the last one ended is the same cook
+JOIN_S = 20 * 60  # a session that starts this soon after the last one ended is the same cook
 LIVE_CHART_S = 90.0  # a live session's chart is not fetched again sooner
 KEEP_POINTS = 1000  # a kept series has at least this many, where the chart has them
 KEEP_SPACING_S = 75.0  # and one for this many seconds, so that thinning leaves no gap that looks like missing data
@@ -95,7 +95,7 @@ def join(sessions: Iterable[Session], devices: Sequence[Device], listed_at: date
         group = mine[:1]
         for item in mine[1:]:
             # ASSUMPTION F-SESSIONS: FireBoard's 24 hour rollover ends one session and starts the next
-            # within 10 minutes. Seen twice, after about 5 minutes.
+            # within 20 minutes. Seen three times, after 4 to 9 minutes.
             ends = [s.ended for s, _, _ in group]
             last = None if ends[-1] is None else max(e for e in ends if e is not None)
             if last is not None and (item[0].started - last).total_seconds() <= JOIN_S:
@@ -127,6 +127,7 @@ def join(sessions: Iterable[Session], devices: Sequence[Device], listed_at: date
 
 async def listed() -> tuple[list[Listed], reads.Freshness]:
     """Every cook FireBoard lists. No call when the stored list is under 10 minutes old, else one."""
+    # ASSUMPTION F-SESSIONS-ALL: that is every cook there is. With pages, the older ones would be missing here.
     source = app.get_source()
     # The stored devices turn a numeric id into a device, and a day old is good enough for that. A session that names
     # an unknown one and began after they were fetched asks for them again. They come first, so that the answer's
@@ -498,7 +499,7 @@ async def target_of(listed_cook: Listed, probe: Probe) -> tuple[float, str] | No
         for target in targets:
             if target.channel == probe.channel:
                 return reads.to_f(target.value, target.unit), "set_here"
-    # ASSUMPTION F-ALERT: an alert's temp_max is what the person is waiting for. It is today's alert, not the cook's.
+    # ASSUMPTION F-ALERT: an alert is in the channel's unit. It is today's alert, not the cook's.
     if channel.alert_max is None:
         return None
     return reads.to_f(channel.alert_max.value, channel.alert_max.unit), "fireboard_alert_today"

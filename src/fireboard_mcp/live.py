@@ -66,7 +66,7 @@ def food_now(channel: Channel, points: Points, pit: Points, local: Target | None
     if local is not None:
         target_f, source = reads.to_f(local.value, local.unit), "local"
     elif channel.alert_max is not None:
-        # ASSUMPTION F-ALERT: an enabled alert's upper limit on a food probe is what the person is waiting for.
+        # ASSUMPTION F-ALERT: it is in the channel's unit. That the person is waiting for it is our choice (design, 7).
         high = reads.to_f(channel.alert_max.value, channel.alert_max.unit)
         if not points or high > points[-1][1]:
             target_f, source = high, "fireboard_alert"

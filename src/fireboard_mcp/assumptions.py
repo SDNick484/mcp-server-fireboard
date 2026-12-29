@@ -34,6 +34,8 @@ _RUN_2 = (
     "2026-12-26 and 27, the same device, version, and probes, left on, driven the same way with reads only, and the "
     "person away with the app on a phone: "
 )
+_RUN_3 = "2026-12-28, the same device and probes, still left on, driven the same way with reads only: "
+_RUN_4 = "2026-12-29, the same device and probes, driven the same way with reads only, with a person at the device: "
 
 ASSUMPTIONS: tuple[Assumption, ...] = (
     # One Assumption(...) after another; append new ones at the end.
@@ -80,21 +82,24 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
     ),
     Assumption(
         "F-SESSIONS",
-        "sessions.json is a list with id, title, start_time or created, end_time (null means live), and device_ids "
-        "or devices holding numeric ids or UUIDs; at the 24 hour rollover end_time is set on the old session and the "
-        "new one, on the same device, starts within 10 minutes of it; the list holds every session and not one page",
+        "sessions.json is a list with id, title, start_time and created, end_time (null means live), and device_ids "
+        "holding the UUID of each device; after about 24 hours end_time is set on the session, and a new one starts "
+        "on the same device within 20 minutes",
         "other projects' code",
         "medium",
+        status="hardware-verified",
         note=_RUN_1
-        + "partial. The field names are right, a live session has a null end_time, device_ids holds UUIDs, and "
-        "the list had the one session that the app showed. The session went on after the device was off for "
-        "about 7 minutes. "
+        + "the field names are right, a live session has a null end_time, and device_ids holds UUIDs. The session "
+        "went on after the device was off for about 7 minutes. "
         + _RUN_2
         + "the first session got an end_time 23 hours, 56 minutes, and 48 seconds after its start, and the next one "
         "began 5 minutes and 19 seconds later, on the same device. The next rollover came after 24 hours, 3 minutes, "
-        "and 37 seconds, with a pause of 4 minutes and 29 seconds. The server showed the three as one cook. The first "
-        "one's chart held its whole day. The list and the app agreed when there were two. Not seen: a "
-        "list long enough to have pages, and numeric device ids.",
+        "and 37 seconds, with a pause of 4 minutes and 29 seconds. The first one's chart held its whole day. "
+        + _RUN_3
+        + "the third rollover came after 23 hours, 59 minutes, and 31 seconds, with a pause of 9 minutes and 11 "
+        "seconds. The claim used to say 10 minutes, which left 49 seconds to spare, so it and the server now say 20. "
+        "The server showed the four sessions as one cook. Not seen: numeric device ids or a devices field, which "
+        "other projects' code reads and the parser still accepts, and one session with two devices.",
     ),
     Assumption(
         "F-CHART",
@@ -116,20 +121,26 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
     ),
     Assumption(
         "F-ALERT",
-        "A channel's alerts are a list of temp_min, temp_max, and enabled in the channel's unit, and an enabled "
-        "temp_max on a food probe is the temperature the person is waiting for",
+        "A channel's alerts are a list of temp_min, temp_max, and enabled, with the numbers in the unit that the "
+        "device is set to now, and an enabled alert goes off when the probe is over its temp_max",
         "other projects' code for the shape; the meaning is our own guess",
         "low",
-        note=_RUN_1
-        + "partial. An alert at 150 F set in the app had this shape. When the device was changed to C the number "
+        status="hardware-verified",
+        note=_RUN_1 + "an alert at 150 F set in the app had this shape. When the device was changed to C the number "
         "stayed 150.0, the app then showed 150 C, and this server read 150 C too; back in F, the app showed 150 "
         "F. So the number is relabeled and not converted. "
         + _RUN_2
         + "with one alert at 67 F, the phone got 'High Temp: 67.1' within about 2 minutes of the first 67.0 that this "
         "server read, and no earlier one was reported. An alert of 64 F seems to have come again 30 minutes "
         "after it was passed, its minutes_repeat. The alert went over to the new session at the rollover. The "
-        "device's own degreetype is no unit for an alert: it still said C a day after the change back to F. Not seen: "
-        "the temperature at which an alert goes off in C, and whether an alert is what a person is waiting for.",
+        "device's own degreetype is no unit for an alert: it still said C a day after the change back to F. "
+        + _RUN_4
+        + "with the device in C and an alert at 26, the phone got 'High Temp: 26.8', '30.1', and '29.0', each with the "
+        "probe over 26 C. None came in the 12 minutes that it was at 19 to 24 C, which is over 26 F. The last came "
+        "within 2 minutes of passing 26, and about 16 minutes after the one before, so an alert that went off is "
+        "ready again once the probe is under its number. The claim used to add that the alert is what the person is "
+        "waiting for. That is this server's choice and nothing FireBoard says, so it is in the design now. Not seen: "
+        "temp_min, and several alerts on one channel going off.",
     ),
     Assumption(
         "F-BATTERY",
@@ -181,7 +192,7 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "A token lasts until it is revoked, so one that got a 401 never works again",
         "docs.fireboard.io/app/app-api/ documents no expiry",
         "medium",
-        note=_RUN_1 + "partial. The token of that day's login still worked 46 hours later, and is still in use. Not "
+        note=_RUN_1 + "partial. The token of that day's login still worked 80 hours later, and is still in use. Not "
         "seen: how long it lasts, and whether another login ends it.",
     ),
     Assumption(
@@ -263,6 +274,17 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "Pulling the control probe while the fan is running stops the fan",
         "docs.fireboard.io/drive/: without a probe in the control channel the fan speed is 0%",
         "medium",
+    ),
+    Assumption(
+        "F-SESSIONS-ALL",
+        "sessions.json holds every session of the account, and not only the first page of them",
+        "other projects' code",
+        "medium",
+        note=_RUN_2
+        + "partial. The list and the app agreed when there were two sessions. "
+        + _RUN_3
+        + "it held all four that this device had made. The answer is a bare list, with no count and no link to more. "
+        "It takes an account with a long list of sessions to settle this.",
     ),
 )
 

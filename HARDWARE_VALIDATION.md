@@ -1,8 +1,8 @@
 # Hardware validation (FireBoard)
 
 Steps 1, 2, and 6 have run once, on 2026-12-25, on a FireBoard 2 Drive with no Drive fan, and the parts of step 1 that
-need more than a day on 2026-12-26 and 27. What was seen is under each of them. Still open: in step 1, what needs the
-fan, and an alert in Celsius; in step 6, the fan; and all of steps 3, 4, and 5.
+need more than a day on 2026-12-26 to 29. What was seen is under each of them. Still open: in step 1, what needs the
+fan, how long a login lasts, leftover channels, and a long list of sessions; in step 6, the fan; and all of steps 3, 4, and 5.
 
 The steps below go from reads to writes, and each one depends only on
 the ones before it. Each step lists the assumptions it confirms (ids and sources in
@@ -75,9 +75,10 @@ line that the command printed about it.
 
 - `F-DEVICES`: save `devices.json` and compare its field names and time format with what `parse.py` reads.
 - `F-PHANTOM`: count the channel records, and see that those past `channel_count` or repeated are dead.
-- `F-SESSIONS`: save `sessions.json` during a cook and after it, and check the field names and what `device_ids` holds. Leave one cook running for over 24 hours: the first session gets an `end_time`, the second starts on the same device within 10 minutes of it, and the first one's chart holds its whole day. Compare the number of sessions in the list with the app: none is missing, however old.
+- `F-SESSIONS`: save `sessions.json` during a cook and after it, and check the field names and what `device_ids` holds. Leave one cook running for over 24 hours: the first session gets an `end_time`, the second starts on the same device within 20 minutes of it, and the first one's chart holds its whole day.
+- `F-SESSIONS-ALL`: on an account with many sessions, 50 or more if there is one, compare the number of sessions in `sessions.json` with the app. Confirmed: none is missing, however old. Refuted: the oldest ones are missing, or the answer has a count or a link to more.
 - `F-CHART`: save one chart, check the field names, and see whether `channel_id` is the channel number. Save another from a session of a day, and see how far apart its points are.
-- `F-ALERT`: set an alert in the app, and find it and its unit on the channel in `devices.json`. Allow the app's notifications on the phone, make one new alert 2 degrees over what the probe reads, and warm the probe past it: the message says the temperature at which it went off. Do the same in Celsius. Make a new alert each time, because one that went off is quiet for its repeat time.
+- `F-ALERT`: set an alert in the app, and find it and its unit on the channel in `devices.json`. Allow the app's notifications on the phone, make one new alert 2 degrees over what the probe reads, and warm the probe past it: the message says the temperature at which it went off. Do the same in Celsius, with the probe over the number in Fahrenheit all the time: 26 C will do in a cool room, and a hand warms the probe past it. Before another try, let the probe cool under the number, because an alert that went off is quiet for its repeat time while the probe stays over it.
 - `F-BATTERY`: compare `last_battery_reading` with the battery level the app shows.
 - `F-DRIVE-NESTED`: with the Drive running, run `doctor --dump` three times, 6 minutes apart, into three directories. Each fetches `devices.json` and `drivelog.json` within seconds of each other, and keeps the distance between their times. Confirmed: in every dump the `created` in `last_drivelog` and the one in `drivelog.json` are within 20 seconds of each other, and `last_drivelog` is never missing. Refuted: they are further apart, or `last_drivelog` is missing while `drivelog.json` has a log.
 - `F-TOKEN`: write down the date of the login, and keep using that token. It is wrong if a call answers `auth_failed` when nobody changed the password, logged out everywhere, or logged in again. Note how many days it lasted, and whether a second `login` ends the first token.
@@ -123,6 +124,33 @@ With `drive=1` the chart then has no extra series.
 **Found, not fixed**: without `track`, a cook that went over the rollover counts its time from the rollover, because only
 the live session's chart is fetched. `list_cooks` and `get_cook_history` have the real start.
 
+**2026-12-28**, the same device, still on, with one dump and one `list_cooks`, both reads.
+
+| Assumption | Outcome | What was seen |
+| --- | --- | --- |
+| `F-SESSIONS` | confirmed, claim reworded | The third session lasted 23 hours, 59 minutes, and 31 seconds, and the next began 9 minutes and 11 seconds later. The server shows all four as one live cook. The claim said 10 minutes and now says 20. No numeric id was seen |
+| `F-SESSIONS-ALL` | partly seen | Split from `F-SESSIONS`. All four sessions were in the list. Too few to show whether a long list has pages |
+| `F-TOKEN` | partly seen | It still worked after 80 hours |
+
+**Found**: the pause at a rollover can be close to 10 minutes, which was the most that the server joined into one cook. It
+joins up to 20 minutes now.
+
+**Seen once, not explained**: both probes had no readings in the chart for about 26 minutes that evening. The session went on.
+
+**2026-12-29**, the same device, set to Celsius by the person at it, with an alert at 26 on channel 2, and set back after.
+
+| Assumption | Outcome | What was seen |
+| --- | --- | --- |
+| `F-ALERT` | confirmed, claim reworded | The phone got "High Temp: 26.8", "30.1", and "29.0", each with the probe over 26 C. None came in the 12 minutes that it was at 19 to 24 C, which is over 26 F. What a person waits for is no longer part of the claim |
+
+The last alert came within 2 minutes of passing 26 C, about 16 minutes after the one before. So one that went off is ready
+again when the probe has been under its number.
+
+**Seen once, not explained**: a rise over 26 C that lasted more than a minute brought no alert of its own, or a late one. The
+probe dipped to 24 and rose again, and the "30.1" came then.
+
+**Seen**: after the change to Celsius, the device's own `degreetype` was behind its channels again, for less than 5 minutes.
+
 ## 2. Unplugged probe, device off, and temperature units
 
 Reads only. No assumption is settled by this step alone. It checks that a missing reading stays missing, and that each
@@ -158,7 +186,8 @@ mcp-server-fireboard call get_status
   minutes. The age that `get_status` gives counts from this server's own last fetch, so it can be over the real one.
 - **Fahrenheit, then Celsius**: `degreetype` was 2, then 1, and the temperatures in C were exactly the ones on the screen.
   The whole chart came in C, also the part recorded in F. The alert stayed at 150.0: the app showed 150 C, `get_status`
-  read the same, and back in F the app showed 150 F at once. Not seen: at which temperature the alert then goes off.
+  read the same, and back in F the app showed 150 F at once. That an alert goes off in the
+  device's unit was seen on 2026-12-29 (step 1).
 - **Found**: with the device off, its channels have no unit, so an alert on one cannot be read, and a past cook has no
   target from it. The device's own `degreetype` cannot stand in: on 2026-12-26 it still said C, a day after the change
   back to F, while both channels said F.
@@ -384,3 +413,4 @@ changed with which probe, a few sample values with what the screen showed, and t
 | `F-PROGRAM` | 3 |
 | `F-OFFLINE` | 4 |
 | `F-UNPLUG` | 4 |
+| `F-SESSIONS-ALL` | 1 |

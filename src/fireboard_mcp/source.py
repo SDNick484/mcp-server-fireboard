@@ -144,8 +144,9 @@ class CloudSource:
         It is not saved here: the caller keeps it with its cook.
         """
         raw = await self.client.session(session_id, kind, spend=spend)
-        # An answer with no list is a failure: it must not look like a session with no notes.
-        if not isinstance(raw, dict) or "notes" not in raw or not isinstance(raw["notes"], list | None):
+        # ASSUMPTION F-NOTES: a session with no notes has no such field. Anything that is not this session is a failure,
+        # because it must not look like one with no notes.
+        if not isinstance(raw, dict) or raw.get("id") != session_id or not isinstance(raw.get("notes"), list | None):
             raise _bad("session detail", ())
         notes, problems = await asyncio.to_thread(parse_notes, raw, device_key_wanted=device_key)
         _log_problems("session notes", problems)

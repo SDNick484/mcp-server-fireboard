@@ -535,15 +535,24 @@ async def test_a_note_of_another_device_is_not_this_cooks(on, monkeypatch):
 
 @pytest.mark.parametrize(
     "broken",
-    [{"notes": "none"}, {}],
+    [{"notes": "none"}, {"id": None}, {"id": 7}],
 )
-async def test_an_answer_with_no_list_of_notes_is_not_a_cook_without_notes(on, monkeypatch, broken):
+async def test_an_answer_in_another_form_is_not_a_cook_without_notes(on, monkeypatch, broken):
     on("steady", "holding")
     monkeypatch.setattr(Simulator, "_detail", lambda self, piece: {**self._session(piece), **broken})
     async with Client(server.mcp) as client:
         answer = await ask(client, HISTORY)
     assert answer["cook_notes"] is None and answer["probes"]
     assert any("bad_response" in line for line in answer["notes"])
+
+
+async def test_a_session_without_notes_has_no_such_field_and_is_a_cook_without_notes(on):
+    """As a real FireBoard sends it."""
+    sim = on("steady", "holding")
+    async with Client(server.mcp) as client:
+        answer = await ask(client, HISTORY)
+    assert "notes" not in sim._detail(sim._pieces[0])
+    assert answer["cook_notes"] == [] and not any("could be fetched" in line for line in answer["notes"])
 
 
 async def test_notes_that_cannot_be_fetched_never_cost_the_cook(on):

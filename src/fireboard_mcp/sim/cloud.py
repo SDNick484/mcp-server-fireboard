@@ -475,7 +475,7 @@ class Simulator:
         }
 
     def _detail(self, piece: _Piece) -> dict[str, Any]:
-        """The session, and its notes, which the list of sessions does not have."""
+        """The session, and its notes, which the list of sessions does not have. With none, there is no such field."""
         # ASSUMPTION F-NOTES: these names, and the UUIDs of the note and of the device.
         same = [p for p in self._pieces if p.run is piece.run]
         notes: list[dict[str, Any]] = []
@@ -497,7 +497,7 @@ class Simulator:
                     "note_uuid": f"00000000-0000-0000-0000-{number:012d}",
                 }
             )
-        return {**self._session(piece), "notes": notes}
+        return {**self._session(piece), **({"notes": notes} if notes else {})}
 
     def _chart(self, piece: _Piece, *, drive: bool) -> list[dict[str, Any]]:
         # ASSUMPTION F-CHART: one object for each channel, thinned over the session's whole length so far.

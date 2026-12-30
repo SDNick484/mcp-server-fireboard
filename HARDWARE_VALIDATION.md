@@ -156,6 +156,15 @@ probe dipped to 24 and rose again, and the "30.1" came then.
 
 **Seen**: after the change to Celsius, the device's own `degreetype` was behind its channels again, for less than 5 minutes.
 
+**2026-12-30**, the same device, one note written in the app by its owner on the live session, and reads only.
+
+| Assumption | Outcome | What was seen |
+| --- | --- | --- |
+| `F-NOTES` | partly seen | The session's detail had the note, with its time and channel, and `sessions.json` did not. `get_cook_history` showed it with the right words, time, and channel, for a cook of 5 sessions. Several notes, an edited one, one with a picture, one without a channel, and one on a finished session were not tried |
+
+**Found, and fixed before it was merged**: a session without notes has no `notes` field at all. The first version took that for
+a damaged answer, and showed no note of the cook.
+
 ## 2. Unplugged probe, device off, and temperature units
 
 Reads only. This step settles `F-ALERT-OFF`. It also checks that a missing reading stays missing, and that each

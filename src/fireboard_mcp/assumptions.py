@@ -294,6 +294,14 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         + "it held all four that this device had made. The answer is a bare list, with no count and no link to more. "
         "It takes an account with a long list of sessions to settle this.",
     ),
+    Assumption(
+        "F-BLE-READING",
+        'A Bluetooth reading is one JSON object in one notification, with date ("YYYY-MM-DD HH:MM:SS UTC"), temp, '
+        "channel, and degreetype as numbers, 1 for Celsius and 2 for Fahrenheit",
+        "the hardware run of 2026-12-25 (HARDWARE_VALIDATION.md, step 6 results); degreetype 1 is what the cloud uses",
+        "medium",
+        note="Fahrenheit messages in this form were seen on 2026-12-25. Celsius was not.",
+    ),
 )
 
 BY_ID = by_id(ASSUMPTIONS)

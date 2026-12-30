@@ -51,6 +51,8 @@ One bullet per file or area, so a task adds its own line and touches no other.
   `FIREBOARD_API_URL`: make no call then
 - `src/fireboard_mcp/models.py`: the frozen dataclasses every module shares. Add to them, never rename
 - `src/fireboard_mcp/analysis.py`: pure functions over `Points`, in F and Unix seconds; its numbers are at the top
+- `src/fireboard_mcp/ble.py`: `parse_notification`, one Bluetooth notification to a channel and its `Reading`, or None.
+  Pure: nothing connects. An unplugged probe is silent, so a reader goes by the age of the last reading
 - `src/fireboard_mcp/food_safety.py`: the USDA table and, never mixed with it, the tenderness targets
 - `src/fireboard_mcp/parse.py`: raw JSON to models, never raises; `device_key()`; payloads in `tests/fixtures/`
 - `src/fireboard_mcp/errors.py`: `FireBoardError(code, message)`, shown as `<code>: <sentence>`

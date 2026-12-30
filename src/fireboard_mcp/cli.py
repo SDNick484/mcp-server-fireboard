@@ -1,8 +1,10 @@
-"""Entry point: ``mcp-server-fireboard [serve|track|call|login|check|doctor] [--version]``.
+"""Entry point: ``mcp-server-fireboard [serve|track|ble|call|login|check|doctor] [--version]``.
 
 serve   speak MCP: stdio by default (the client launches it), or --http for a long-lived service behind
         Cloudflare Access (remote.py). --dry-run makes Drive tools report what they would send.
 track   poll FireBoard and keep the history, until stopped: the service to run next to serve.
+ble     experimental: read a FireBoard over Bluetooth and publish its readings to MQTT, for ``track`` to merge.
+        For a machine with a radio near the FireBoard. It only reads.
 call    call one tool exactly as the model would (through an in-process MCP client, so arguments are
         validated the same way) and print the result: ``call fireboard_get_status``, ``call tools``.
 login   ask for a FireBoard email and password, and store the token that FireBoard gives for them.
@@ -25,7 +27,7 @@ import os
 import sys
 import threading
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 
@@ -76,15 +78,12 @@ def _add_serve(sub: Any, common: argparse.ArgumentParser) -> None:
 LEAVE_S = 2.0
 
 
-def _run_track(args: argparse.Namespace) -> None:
-    _setup_logging(args)
-    from . import track
-    from .config import load_settings
-
+def _until_stopped(work: Coroutine[Any, Any, None]) -> None:
+    """Run a service, and leave soon after it has stopped."""
     # aiomqtt needs a loop that can watch a socket, and the default one on Windows cannot.
     loop = asyncio.SelectorEventLoop if sys.platform == "win32" else None
     with contextlib.suppress(KeyboardInterrupt), asyncio.Runner(loop_factory=loop) as runner:  # a second Ctrl-C
-        runner.run(track.run(load_settings()))
+        runner.run(work)
         # Python waits for every thread before it exits, and one may hang in a name lookup or on a dead disk.
         # The state file takes that: each change is one transaction.
         leave = threading.Timer(LEAVE_S, os._exit, (0,))
@@ -92,9 +91,59 @@ def _run_track(args: argparse.Namespace) -> None:
         leave.start()
 
 
+def _run_track(args: argparse.Namespace) -> None:
+    _setup_logging(args)
+    from . import track
+    from .config import load_settings
+
+    _until_stopped(track.run(load_settings()))
+
+
 def _add_track(sub: Any, common: argparse.ArgumentParser) -> None:
     track = sub.add_parser("track", parents=[common], help="Poll FireBoard and keep the history, until stopped")
     track.set_defaults(run=_run_track)
+
+
+# --- ble ------------------------------------------------------------------------------------
+BLE = """\
+Experimental: this command has never run against a real FireBoard. It reads the probes of one FireBoard over Bluetooth
+and publishes them to the MQTT broker, where track merges them when FIREBOARD_BLE_MERGE is on. Run it on a Linux
+machine with a Bluetooth radio near the FireBoard. It only reads, and cannot control the Drive.
+
+With a Drive running, do not use it until F-BLE-DRIVE in HARDWARE_VALIDATION.md is checked: nobody knows yet what the
+fan does while something is connected over Bluetooth.
+
+It needs the [ble] extra, FIREBOARD_MQTT_URL, FIREBOARD_BLE_DEVICE, and FIREBOARD_BLE_ADDRESS. It needs no FireBoard
+login, and makes no call to FireBoard."""
+
+
+def _run_ble(args: argparse.Namespace) -> None:
+    _setup_logging(args)
+    from . import ble_host
+    from .config import load_settings
+
+    settings = load_settings()
+    try:
+        if args.request:
+            raise ble_host.CannotStart(ble_host.READ_ONLY)
+        connect = ble_host.prepare(settings)
+    except ble_host.CannotStart as e:
+        print(f"{PROG}: {e}", file=sys.stderr)
+        sys.exit(2)
+    _until_stopped(ble_host.run(settings, connect))
+
+
+def _add_ble(sub: Any, common: argparse.ArgumentParser) -> None:
+    ble = sub.add_parser(
+        "ble",
+        parents=[common],
+        help="Experimental: read a FireBoard over Bluetooth and publish to MQTT, until stopped",
+        description=BLE,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    # Whatever is asked of it, such as a Drive target, gets an answer that says why not.
+    ble.add_argument("request", nargs="*", help=argparse.SUPPRESS)
+    ble.set_defaults(run=_run_ble)
 
 
 # --- call -----------------------------------------------------------------------------------
@@ -256,6 +305,7 @@ def _add_simulate(sub: Any, common: argparse.ArgumentParser) -> None:
 COMMANDS: tuple[Callable[[Any, argparse.ArgumentParser], None], ...] = (
     _add_serve,
     _add_track,
+    _add_ble,
     _add_call,
     _add_login,
     _add_simulate,

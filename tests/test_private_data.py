@@ -33,6 +33,9 @@ DASHES = ("\u2013", "\u2014")
 # Tests that need a private or malformed address on purpose list it here, one per line.
 EXCEPTIONS: tuple[tuple[str, str], ...] = (
     # (file, text)
+    # FireBoard's own ids, the same on every device: the service, and the characteristic that sends the readings.
+    ("src/fireboard_mcp/ble_host.py", "-".join(("d6131640", "d7de", "11e4", "b9d6", "1681e6b88ec1"))),
+    ("src/fireboard_mcp/ble_host.py", "-".join(("c2f780ec", "45e1", "452b", "a879", "327e3140d1f1"))),
 )
 
 

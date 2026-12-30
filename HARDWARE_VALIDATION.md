@@ -344,7 +344,7 @@ for. The answers had no `Retry-After` and no header about a rate limit. The serv
 
 ## 6. Bluetooth
 
-This step only gathers data. No code here connects over Bluetooth, and nothing is changed by it. It needs a Linux
+This step gathers data, and tries the `ble` command at its end. Nothing on the device is changed by it. It needs a Linux
 machine with BlueZ near the device, with the FireBoard app closed on every phone. Raw captures hold the device's
 Bluetooth address and maybe its name and network, so keep them in `~/fireboard-raw` and share only what you have read
 and edited. Do not use `write` on any characteristic.
@@ -389,6 +389,8 @@ list-attributes AA:BB:CC:DD:EE:FF
 - `F-BLE-READING`: set the device to Celsius, turn `notify` on for the characteristic that sends the readings, and
   compare a message with the screen, then do the same in Fahrenheit. Confirmed: each probe's message has the form in
   the results below, with `degreetype` 1 in Celsius and 2 in Fahrenheit. Refuted: a name, type, or number differs.
+- `F-BLE-LINK`: with `bluetoothctl` closed, two probes plugged in, and nothing in the fan port, run the `ble` command as the README says, on the address found above and with a broker, and watch `fireboard/+/bluetooth/reading` with any MQTT client. Confirmed: messages for both probes come every 5 seconds for 30 minutes, with the temperatures on the screen, and again after the device was off for 5 minutes and after the command was restarted the next day, with the same address. Refuted: the log says that what the FireBoard sends cannot be read or arrives cut, the connection drops again and again, or the address is another one. Write down what the log said, without the address, and whether the FireBoard app could connect meanwhile.
+- `F-BLE-DRIVE`: with the fan running on the table and nothing lit, as in step 3, run the `ble` command for 10 minutes, and do what "WiFi and the Drive meanwhile" above says. Then stop the command with Ctrl-C, start it again, and at last stop it with the machine's Bluetooth turned off. Confirmed: the fan and the screen follow the setpoint all the time, also as the connection begins and ends, and `data_age_seconds` stays small. Refuted: the fan stops, changes speed, or ignores the probe, or the uploads stop. Unplug the fan then, and do not use the command with a Drive.
 
 Stop `btmon` with Ctrl-C. Record in the Bluetooth issue: the listing with the address removed, which characteristic
 changed with which probe, a few sample values with what the screen showed, and the two answers above.
@@ -446,4 +448,6 @@ changed with which probe, a few sample values with what the screen showed, and t
 | `F-UNPLUG` | 4 |
 | `F-SESSIONS-ALL` | 1 |
 | `F-BLE-READING` | 6 |
+| `F-BLE-LINK` | 6 |
+| `F-BLE-DRIVE` | 6 |
 | `F-ALERT-OFF` | 2 |

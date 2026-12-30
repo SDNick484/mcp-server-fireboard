@@ -20,6 +20,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
 import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -27,7 +28,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from .redaction import hide_token
+from .redaction import hide_address, hide_token
 
 # Environment variable -> Settings field. One per line: a new setting adds a line here, a field below, and a
 # row in the README settings table. tests/test_config.py checks that the three agree.
@@ -43,6 +44,9 @@ SETTINGS_ENV: dict[str, str] = {
     "FIREBOARD_MQTT_PASSWORD_FILE": "mqtt_password_file",
     "FIREBOARD_MQTT_TOPIC_PREFIX": "mqtt_topic_prefix",
     "FIREBOARD_MQTT_DISCOVERY_PREFIX": "mqtt_discovery_prefix",
+    "FIREBOARD_BLE_MERGE": "ble_merge",
+    "FIREBOARD_BLE_DEVICE": "ble_device",
+    "FIREBOARD_BLE_ADDRESS": "ble_address",
     "FIREBOARD_FEEDBACK": "feedback",
     "FIREBOARD_API_URL": "api_url",
 }
@@ -121,6 +125,9 @@ class Settings:
     mqtt_password_file: str | None = None
     mqtt_topic_prefix: str = "fireboard"
     mqtt_discovery_prefix: str = "homeassistant"
+    ble_merge: bool = False  # track takes Bluetooth readings from the broker
+    ble_device: str | None = None  # the key of the device that the ble command reads
+    ble_address: str | None = field(default=None, repr=False)  # and where it is on the air: private, never shown
     feedback: bool = False
     api_url: str | None = DEFAULT_API_URL  # None: a bad FIREBOARD_API_URL, so no call is made
     cookers: tuple[Cooker, ...] = ()
@@ -229,6 +236,27 @@ def _prefix(raw: Any, name: str, default: str, problems: list[str]) -> str:
         problems.append(f"{name} must be a topic with no wildcard, space, or empty level; using {default}.")
         return default
     return value
+
+
+def _device_key(raw: Any, problems: list[str]) -> str | None:
+    key = _text(raw, "FIREBOARD_BLE_DEVICE", problems)
+    if key is None or re.fullmatch(r"[0-9a-f]{8}", key):
+        return key
+    problems.append(
+        "FIREBOARD_BLE_DEVICE must be a device's key, the 8 characters that fireboard_get_status shows; it was ignored."
+    )
+    return None
+
+
+def _address(raw: Any, problems: list[str]) -> str | None:
+    address = _text(raw, "FIREBOARD_BLE_ADDRESS", problems)
+    if address is None:
+        return None
+    if not re.fullmatch(r"[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}", address):  # not repeated: it may be a real one
+        problems.append("FIREBOARD_BLE_ADDRESS must be six pairs of hex digits with colons; it was ignored.")
+        return None
+    hide_address(address)
+    return address.upper()
 
 
 def is_loopback_url(url: str) -> bool:
@@ -403,18 +431,26 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     def prefix(name: str, default: str) -> str:
         return _prefix(_raw(env, data, name), name, default, problems)
 
+    mqtt_url = _mqtt_url(_raw(env, data, "FIREBOARD_MQTT_URL"), problems)
+    ble_merge = flag("FIREBOARD_BLE_MERGE", on_error=False)
+    if ble_merge and mqtt_url is None:
+        problems.append("FIREBOARD_BLE_MERGE needs a broker in FIREBOARD_MQTT_URL, so no Bluetooth reading is merged.")
+
     return Settings(
         token=_token(env, data, directory, problems),
         config_dir=directory,
         allow_writes=flag("FIREBOARD_ALLOW_WRITES", on_error=False),
         dry_run=flag("FIREBOARD_DRY_RUN", on_error=True),
         call_budget=_budget(_raw(env, data, "FIREBOARD_CALL_BUDGET"), problems),
-        mqtt_url=_mqtt_url(_raw(env, data, "FIREBOARD_MQTT_URL"), problems),
+        mqtt_url=mqtt_url,
         mqtt_username=text("FIREBOARD_MQTT_USERNAME"),
         mqtt_password=text("FIREBOARD_MQTT_PASSWORD"),
         mqtt_password_file=text("FIREBOARD_MQTT_PASSWORD_FILE"),
         mqtt_topic_prefix=prefix("FIREBOARD_MQTT_TOPIC_PREFIX", defaults.mqtt_topic_prefix),
         mqtt_discovery_prefix=prefix("FIREBOARD_MQTT_DISCOVERY_PREFIX", defaults.mqtt_discovery_prefix),
+        ble_merge=ble_merge,
+        ble_device=_device_key(_raw(env, data, "FIREBOARD_BLE_DEVICE"), problems),
+        ble_address=_address(_raw(env, data, "FIREBOARD_BLE_ADDRESS"), problems),
         feedback=flag("FIREBOARD_FEEDBACK", on_error=False),
         api_url=_api_url(_raw(env, data, "FIREBOARD_API_URL"), problems),
         cookers=_cookers(data, problems),

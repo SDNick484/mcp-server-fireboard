@@ -16,6 +16,7 @@ from fireboard_mcp.config import (
     Settings,
     load_settings,
 )
+from fireboard_mcp.logsafe import redact
 
 README = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
 
@@ -29,6 +30,7 @@ def test_defaults(config_dir):
     assert s == Settings(config_dir=config_dir)
     assert (s.token, s.allow_writes, s.dry_run, s.call_budget, s.feedback) == (None, False, False, 15, False)
     assert (s.mqtt_topic_prefix, s.mqtt_discovery_prefix) == ("fireboard", "homeassistant")
+    assert (s.ble_merge, s.ble_device, s.ble_address) == (False, None, None)
     assert s.api_url == "https://fireboard.io" and s.cookers == () and s.problems == ()
 
 
@@ -51,6 +53,9 @@ ENVIRONMENT = {
     "FIREBOARD_MQTT_PASSWORD_FILE": "/run/password",
     "FIREBOARD_MQTT_TOPIC_PREFIX": "home/bbq",
     "FIREBOARD_MQTT_DISCOVERY_PREFIX": "ha",
+    "FIREBOARD_BLE_MERGE": "1",
+    "FIREBOARD_BLE_DEVICE": "1a2b3c4d",
+    "FIREBOARD_BLE_ADDRESS": "aa:bb:cc:dd:ee:ff",
     "FIREBOARD_FEEDBACK": "on",
     "FIREBOARD_API_URL": "http://127.0.0.1:8099/",
 }
@@ -72,6 +77,9 @@ def test_environment_sets_every_setting(config_dir, monkeypatch):
         mqtt_password_file="/run/password",
         mqtt_topic_prefix="home/bbq",
         mqtt_discovery_prefix="ha",
+        ble_merge=True,
+        ble_device="1a2b3c4d",
+        ble_address="AA:BB:CC:DD:EE:FF",
         feedback=True,
         api_url="http://127.0.0.1:8099",
     )
@@ -89,7 +97,17 @@ def test_secrets_stay_out_of_the_repr(monkeypatch):
     monkeypatch.setenv("FIREBOARD_TOKEN", "marker-token")
     monkeypatch.setenv("FIREBOARD_MQTT_URL", "mqtt://user:marker-url@broker.example.com")
     monkeypatch.setenv("FIREBOARD_MQTT_PASSWORD", "marker-password")
-    assert "marker" not in repr(load_settings())
+    monkeypatch.setenv("FIREBOARD_BLE_ADDRESS", "AA:BB:CC:DD:EE:FF")
+    assert "marker" not in repr(load_settings()) and "AA:BB" not in repr(load_settings())
+
+
+def test_a_bluetooth_address_is_not_repeated_or_logged(monkeypatch):
+    monkeypatch.setenv("FIREBOARD_BLE_ADDRESS", "AA:BB:CC:DD:EE:F")
+    assert "AA:BB" not in load_settings().problems[0]
+    monkeypatch.setenv("FIREBOARD_BLE_ADDRESS", "AA:BB:CC:DD:EE:FF")
+    load_settings()
+    for text in ("AA:BB:CC:DD:EE:FF", "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF", "aabbccddeeff", "aa-bb-cc-dd-ee-ff"):
+        assert redact(text).endswith("[address redacted]"), text
 
 
 def test_the_token_file_is_used_without_the_variable(config_dir, monkeypatch):
@@ -130,6 +148,11 @@ def test_a_corrupt_config_file_is_a_problem_not_a_crash(config_dir, text):
         ("FIREBOARD_ALLOW_WRITES", "maybe", "allow_writes", False),
         ("FIREBOARD_DRY_RUN", "ture", "dry_run", True),
         ("FIREBOARD_FEEDBACK", "maybe", "feedback", False),
+        ("FIREBOARD_BLE_MERGE", "maybe", "ble_merge", False),
+        ("FIREBOARD_BLE_MERGE", "1", "ble_merge", True),  # with no broker
+        ("FIREBOARD_BLE_DEVICE", "Backyard", "ble_device", None),
+        ("FIREBOARD_BLE_ADDRESS", "Backyard", "ble_address", None),
+        ("FIREBOARD_BLE_ADDRESS", "AA:BB:CC:DD:EE", "ble_address", None),
         ("FIREBOARD_MQTT_URL", "http://broker.example.com", "mqtt_url", None),
         ("FIREBOARD_MQTT_URL", "mqtt://", "mqtt_url", None),
         ("FIREBOARD_MQTT_URL", "mqtt://broker.example.com:port", "mqtt_url", None),

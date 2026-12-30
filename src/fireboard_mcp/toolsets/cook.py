@@ -14,10 +14,10 @@ from typing import Annotated, Literal
 from pydantic import Field
 from typing_extensions import TypedDict
 
-from .. import analysis, earlier, food_safety, live, reads, targets
+from .. import analysis, ble, earlier, food_safety, live, reads, targets
 from ..app import get_settings, get_source, mcp
 from ..errors import FireBoardError
-from ..models import Channel, Device, Drive, Points, Snapshot
+from ..models import Channel, Device, Drive, Points, Reading, Snapshot
 from ..remote import tier
 from ..store import KEEP_HISTORY_S, StateUnavailable, Target, utc
 from ..tools import ACT_IDEMPOTENT, READ_ONLY
@@ -44,6 +44,7 @@ class FoodProbe(TypedDict):
     label: str
     temperature: float | None  # the newest reading of this cook
     age_seconds: int | None
+    source: Literal["cloud", "bluetooth"] | None  # of the temperature; everything else is worked out from the cloud's
     target: float | None
     target_source: Literal["local", "fireboard_alert"] | None
     target_set_as: Temperature | None  # a local target, in the unit the person gave
@@ -60,6 +61,7 @@ class PitOut(TypedDict):
     rule: reads.PitRule
     temperature: float | None
     age_seconds: int | None
+    source: Literal["cloud", "bluetooth"] | None  # of the temperature
     setpoint: float | None  # None: the Drive is not holding this probe
     fan_percent: float | None
     lid_paused: bool | None
@@ -181,15 +183,34 @@ def _warnings(target: float, unit: reads.Unit, food: str) -> list[str]:
     return [f"This target is below the USDA safe minimum of {minimum:g} {unit} for {row.food}{rest}."]
 
 
+class _Shown(TypedDict):
+    temperature: float | None
+    age_seconds: int | None
+    source: Literal["cloud", "bluetooth"] | None
+
+
+def _shown(points: Points, near: Reading | None, unit: reads.Unit, now: float) -> _Shown:
+    """The temperature to show: the newest of the cook's points, or a Bluetooth reading that is newer."""
+    cloud = Reading(points[-1][1], "F", utc(points[-1][0]), "cloud") if points else None
+    reading = reads.freshest(cloud, near, utc(now))
+    if reading is None:
+        return {"temperature": None, "age_seconds": None, "source": None}
+    return {
+        "temperature": reads.from_f(reads.to_f(reading.value, reading.unit), unit),
+        "age_seconds": max(0, int(now - reading.observed_at.timestamp())),
+        "source": "bluetooth" if reading.source == ble.SOURCE else "cloud",
+    }
+
+
 def _probe(
     channel: Channel,
     points: Points,
+    near: Reading | None,
     pit: Points,
     local: Target | None,
     unit: reads.Unit,
     now: float,
 ) -> FoodProbe:
-    last = points[-1] if points else None
     food = live.food_now(channel, points, pit, local, now)
     target_f, eta = food.target_f, food.eta
     explanation = eta.basis
@@ -198,8 +219,7 @@ def _probe(
     return {
         "channel": channel.number,
         "label": channel.label,
-        "temperature": None if last is None else reads.from_f(last[1], unit),
-        "age_seconds": None if last is None else max(0, int(now - last[0])),
+        **_shown(points, near, unit, now),
         "target": None if target_f is None else reads.from_f(target_f, unit),
         "target_source": food.target_source,
         "target_set_as": None if local is None else {"value": local.value, "unit": local.unit},
@@ -236,6 +256,7 @@ async def _device(device: Device, snapshot: Snapshot, freshness: reads.Freshness
     newest = await _blocking(lambda: store.newest_reading(device.key))
     cook = live.cook_of(device, pit, points, now)
     of_cook = live.points_of(cook, points, now)
+    near = {} if cook is None else await reads.bluetooth(device.key)  # a cook begins and ends by the cloud's readings
 
     stamp = None if newest is None else newest.timestamp()
     # With a part missing, the cook may look like a new one, and that must not end the targets of the old one.
@@ -247,7 +268,7 @@ async def _device(device: Device, snapshot: Snapshot, freshness: reads.Freshness
     labels = {c.number: c.label for c in device.channels}
     pit_points: Points = () if pit is None else of_cook.get(pit.channel, ())
     probes = [
-        _probe(c, of_cook.get(c.number, []), pit_points, local.get(c.number), unit, now)
+        _probe(c, of_cook.get(c.number, []), near.get(c.number), pit_points, local.get(c.number), unit, now)
         for c in device.channels
         if (pit is None or c.number != pit.channel) and (c.reading or of_cook.get(c.number) or c.number in local)
     ]
@@ -269,14 +290,12 @@ async def _device(device: Device, snapshot: Snapshot, freshness: reads.Freshness
     pit_out: PitOut | None = None
     if pit is not None:
         held = analysis.stability(pit_points, setpoint_f, now, series.lid_pauses)
-        last = pit_points[-1] if pit_points else None
         fan = drive.output_percent if drive is not None else None
         pit_out = {
             "channel": pit.channel,
             "label": labels.get(pit.channel, ""),
             "rule": pit.rule,
-            "temperature": None if last is None else reads.from_f(last[1], unit),
-            "age_seconds": None if last is None else max(0, int(now - last[0])),
+            **_shown(pit_points, near.get(pit.channel), unit, now),
             "setpoint": None if setpoint_f is None else reads.from_f(setpoint_f, unit),
             "fan_percent": None if fan is None else round(fan, 1),
             "lid_paused": None if drive is None else drive.lid_paused,
@@ -285,6 +304,9 @@ async def _device(device: Device, snapshot: Snapshot, freshness: reads.Freshness
             "spread": None if held.spread_f is None else reads.rate_from_f(held.spread_f, unit),
             "percent_within_band": None if held.share_within is None else round(100 * held.share_within),
         }
+
+    if any(shown["source"] == ble.SOURCE for shown in (*probes, *([pit_out] if pit_out else []))):
+        call.note(reads.BLUETOOTH_NOTE)
 
     out: CookOut | None = None
     if cook is not None:

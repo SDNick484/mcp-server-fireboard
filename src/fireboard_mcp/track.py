@@ -24,6 +24,10 @@ kind of trouble is logged when it begins, changes, and ends.
 starts and stops its tasks beside the polling. It gets each new snapshot, each Drive state read apart from one, and
 each problem as it begins and ends, whoever fetched them: this process, a tool, or another ``track``. A listener's
 methods are called on the event loop and must return at once.
+
+**Bluetooth** (``ble_merge.py``) runs beside the polling too, only with ``FIREBOARD_BLE_MERGE=1`` and a broker. What it
+takes from the broker goes into a place of its own in the state file, which nothing in this module reads. So no poll
+is made, put off, or left out because of it.
 """
 
 from __future__ import annotations
@@ -39,7 +43,7 @@ from datetime import datetime
 from functools import partial
 from typing import Protocol
 
-from . import api, budget, ha, reads, source, store
+from . import api, ble_merge, budget, ha, reads, source, store
 from .api import Spend
 from .budget import Blocked, OverBudget, Spent, limits
 from .config import MAX_CALL_BUDGET, Settings, load_settings
@@ -494,16 +498,18 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
     stop = stop or asyncio.Event()
     cloud = CloudSource(api.connect(settings))
     publisher = ha.HomeAssistant(settings, cloud.store) if settings.mqtt_url is not None else None
+    merge = ble_merge.Merge(settings, cloud.store) if settings.ble_merge and settings.mqtt_url is not None else None
     tracker = Tracker(cloud, publisher)
     with _without_repeats(), _stop_on_signals(stop):
         log.info("track: started, with a budget of %d calls in 5 minutes", settings.call_budget)
         polling = asyncio.create_task(tracker.run(), name="polling")
         stopping = asyncio.create_task(stop.wait(), name="waiting to stop")
         publishing = () if publisher is None else publisher.start()
+        merging = () if merge is None else merge.start()
         try:
             await asyncio.wait({polling, stopping}, return_when=asyncio.FIRST_COMPLETED)
             if polling.done():
                 polling.result()
         finally:
             log.info("track: stopping")
-            await stop_tasks((polling, stopping, *publishing), STOP_S, "polling")
+            await stop_tasks((polling, stopping, *publishing, *merging), STOP_S, "polling")

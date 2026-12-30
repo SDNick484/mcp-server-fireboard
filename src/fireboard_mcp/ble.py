@@ -1,5 +1,11 @@
 """One Bluetooth notification from a FireBoard to a channel and its reading. Nothing here connects to anything.
 
+``ble_host.py`` connects, and sends each reading to the broker in this same form (``to_message``). ``ble_merge.py``
+reads it there with this same parser, because a message from the broker deserves no more trust than one off the air::
+
+    <prefix>/<device key>/bluetooth/reading    never retained; one probe's reading in each message
+    {"date":"2026-01-02 12:00:00 UTC","temp":65.8,"channel":1,"degreetype":2}
+
 A reading is one JSON object for each probe, whole in one notification. The device also sends ``bom``, its settings,
 and ``eom``; those, and anything cut, damaged, or unexpected, give None.
 
@@ -18,6 +24,7 @@ from dataclasses import dataclass
 from .models import Reading
 from .parse import _DEGREES, _EPOCH, _channel_number, _number, _time, _unit
 
+SOURCE = "bluetooth"  # what each reading says it came from
 _MAX_BYTES = 512  # the longest value that Bluetooth's attribute protocol allows
 
 
@@ -52,4 +59,20 @@ def parse_notification(data: bytes) -> ChannelReading | None:
         return None
     if not _EPOCH[0] <= when.timestamp() <= _EPOCH[1]:
         return None
-    return ChannelReading(number, Reading(degrees, unit, when, "bluetooth"))
+    return ChannelReading(number, Reading(degrees, unit, when, SOURCE))
+
+
+def to_message(found: ChannelReading) -> bytes:
+    """The reading in the device's own form, built again from what was understood, so nothing else is passed on."""
+    message = {
+        "date": found.reading.observed_at.strftime("%Y-%m-%d %H:%M:%S UTC"),
+        "temp": found.reading.value,
+        "channel": found.channel,
+        "degreetype": {"C": 1, "F": 2}[found.reading.unit],
+    }
+    return json.dumps(message, separators=(",", ":")).encode()
+
+
+def topic(prefix: str, device_key: str) -> str:
+    """Where one device's readings go. ``+`` as the key is every device's."""
+    return f"{prefix}/{device_key}/bluetooth/reading"

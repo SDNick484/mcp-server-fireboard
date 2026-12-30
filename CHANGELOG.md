@@ -33,4 +33,5 @@
 - `F-SESSIONS` is now verified on that device, over three rollovers. Whether a long list of sessions comes in pages is its own assumption, `F-SESSIONS-ALL`, still unchecked.
 - `F-ALERT` is now verified on that device: an alert goes off in the unit that the device is set to, in Fahrenheit and in Celsius.
 - The call limit was tried on that device's account: 21 reads in 20 seconds were all answered, where FireBoard documents 17 calls in 5 minutes. The server keeps to the documented limit, and `F-LIMIT-ALL`, `F-LIMIT-APP`, and `F-BLOCK` stay unchecked.
-- A parser for one Bluetooth notification (`ble.parse_notification`). Nothing connects over Bluetooth yet.
+- A parser for one Bluetooth notification (`ble.parse_notification`).
+- `ble`, experimental and never run against a real FireBoard: a command for a Linux machine with a radio, in the `[ble]` extra, that reads the probes over Bluetooth and publishes them to MQTT. With `FIREBOARD_BLE_MERGE=1`, `track` merges them: each probe shows its freshest reading and names its source. It only reads, no Drive decision uses it, and it is off by default. Do not use it with a Drive running until `F-BLE-DRIVE` is checked.

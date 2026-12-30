@@ -24,3 +24,8 @@ def install() -> None:
 def hide_token(token: str) -> None:
     """Mask this exact token too, whatever its shape."""
     register_custom_pattern(re.escape(token), "[token redacted]")
+
+
+def hide_address(address: str) -> None:
+    """Mask this Bluetooth address whole, also as BlueZ writes it in a D-Bus path, with underscores."""
+    register_custom_pattern("(?i)" + "[:_-]?".join(address.split(":")), "[address redacted]")

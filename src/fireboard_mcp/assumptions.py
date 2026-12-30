@@ -303,6 +303,25 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         note="Fahrenheit messages in this form were seen on 2026-12-25. Celsius was not.",
     ),
     Assumption(
+        "F-BLE-LINK",
+        "Over Bluetooth, one characteristic of FireBoard's own service sends every reading, each whole in one "
+        "notification, to a client that subscribes at once and does not pair, and the device keeps its address",
+        "the hardware run of 2026-12-25 (HARDWARE_VALIDATION.md, step 6 results), with BlueZ's own tools",
+        "medium",
+        note="2026-12-25: a client that subscribed to nothing was dropped after about 21 seconds. One that subscribed "
+        "at once held for 25 minutes, with no gap over 9 seconds, and messages of about 82 bytes came whole. Not seen: "
+        "this repo's ble command on a real device, and the same address on another day.",
+    ),
+    Assumption(
+        "F-BLE-DRIVE",
+        "The Drive fan keeps following its setpoint, and WiFi uploads go on, while a client is connected over "
+        "Bluetooth",
+        "our guess: the control loop is on the device; the uploads were seen in the hardware run of 2026-12-25",
+        "low",
+        note="2026-12-25, with nothing in the fan port: WiFi uploads went on through a connection of 25 minutes. The "
+        "fan was not there to be seen. Until it is, the ble command must not be used with a Drive running.",
+    ),
+    Assumption(
         "F-ALERT-OFF",
         "While a device is off, or has no probe, a chart fetched then is in the unit that its alerts are in",
         "our guess, from what F-CHART and F-ALERT showed with the device on: both follow the unit it is set to now",

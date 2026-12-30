@@ -302,6 +302,14 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "medium",
         note="Fahrenheit messages in this form were seen on 2026-12-25. Celsius was not.",
     ),
+    Assumption(
+        "F-ALERT-OFF",
+        "While a device is off, or has no probe, a chart fetched then is in the unit that its alerts are in",
+        "our guess, from what F-CHART and F-ALERT showed with the device on: both follow the unit it is set to now",
+        "low",
+        note="Not seen: a chart fetched while the device was off, soon after a change of unit. The device's own "
+        "degreetype was a day behind such a change, so a chart could be behind too.",
+    ),
 )
 
 BY_ID = by_id(ASSUMPTIONS)

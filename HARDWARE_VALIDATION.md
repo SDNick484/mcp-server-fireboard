@@ -154,7 +154,7 @@ probe dipped to 24 and rose again, and the "30.1" came then.
 
 ## 2. Unplugged probe, device off, and temperature units
 
-Reads only. No assumption is settled by this step alone. It checks that a missing reading stays missing, and that each
+Reads only. This step settles `F-ALERT-OFF`. It also checks that a missing reading stays missing, and that each
 unit is read as itself. Put two probes, on channels 1 and 2, in a mug of hot water. Run `doctor --dump` into a new
 directory for each state, 5 minutes apart, and `call get_status` costs 1 more call each.
 
@@ -175,6 +175,7 @@ mcp-server-fireboard call get_status
   differs from the app's. FireBoard does not convert an alert: 150 F becomes 150 C. Set the device back to F, and see
   that the alert is right again. Do not trust the device's own `degreetype` (the one beside `model`) for this: it can be
   a day behind.
+- `F-ALERT-OFF`: with an alert set and a session of 10 minutes or more, change the unit to C, wait 2 minutes, turn the device off, wait 5 minutes, and dump. Confirmed: the channels in `devices.json` have no `degreetype`, the alert has the number that the app shows, and every probe in `chart.json` has `degreetype` 1. Refuted: the chart is still in F, or the app shows the alert in another unit than the chart. Do it again from C to F. If the app can change the unit while the device is off, change it there, dump again, and write down which of the two followed.
 
 ### Step 2 results
 
@@ -189,9 +190,11 @@ mcp-server-fireboard call get_status
   The whole chart came in C, also the part recorded in F. The alert stayed at 150.0: the app showed 150 C, `get_status`
   read the same, and back in F the app showed 150 F at once. That an alert goes off in the
   device's unit was seen on 2026-12-29 (step 1).
-- **Found**: with the device off, its channels have no unit, so an alert on one cannot be read, and a past cook has no
-  target from it. The device's own `degreetype` cannot stand in: on 2026-12-26 it still said C, a day after the change
-  back to F, while both channels said F.
+- **Found**: with the device off, its channels have no unit, so an alert on one could not be read, and a past cook had no
+  target from it. Fixed since for a cook whose chart is fetched from then on: the unit is the one of the chart fetched
+  along with the alert, which `F-ALERT-OFF` above has yet to confirm. A cook that was kept before has no target from an
+  alert until the device is on, and the answer says so. The device's own `degreetype` cannot stand in: on 2026-12-26 it
+  still said C, a day after the change back to F, while both channels said F.
 
 ## 3. Drive, unlit, fan visible
 
@@ -440,3 +443,4 @@ changed with which probe, a few sample values with what the screen showed, and t
 | `F-UNPLUG` | 4 |
 | `F-SESSIONS-ALL` | 1 |
 | `F-BLE-READING` | 6 |
+| `F-ALERT-OFF` | 2 |

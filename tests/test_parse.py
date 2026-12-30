@@ -203,7 +203,10 @@ def test_an_alert_keeps_its_number_when_the_unit_changes_and_has_none_on_an_empt
     alerts = [{"enabled": True, "temp_max": 150.0, "temp_min": None}]
     celsius = one_channel(alerts=alerts, degreetype=1, **log(temp=19.5, degreetype=1)).alert_max
     assert (celsius.value, celsius.unit) == (150, "C")
-    assert one_channel(alerts=alerts).alert_max is None
+    empty = one_channel(alerts=alerts)
+    assert (empty.alert_max, empty.alert_number) == (None, 150)  # the number, and no temperature
+    assert one_channel(alerts=alerts, **log(temp=70)).alert_number is None
+    assert one_channel(alerts=[*alerts, {"enabled": True, "temp_max": 160}]).alert_number is None
 
 
 @pytest.mark.parametrize(("raw", "expected"), [(0, 0), (0.125, 12.5), (0.5, 50), (1, 100), (55, 55), ("80", 80)])

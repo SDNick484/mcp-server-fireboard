@@ -338,7 +338,7 @@ for. The answers had no `Retry-After` and no header about a rate limit. The serv
 
 ## 6. Bluetooth
 
-This step only gathers data. No Bluetooth code exists, and nothing is settled or changed by it. It needs a Linux
+This step only gathers data. No code here connects over Bluetooth, and nothing is changed by it. It needs a Linux
 machine with BlueZ near the device, with the FireBoard app closed on every phone. Raw captures hold the device's
 Bluetooth address and maybe its name and network, so keep them in `~/fireboard-raw` and share only what you have read
 and edited. Do not use `write` on any characteristic.
@@ -379,6 +379,10 @@ list-attributes AA:BB:CC:DD:EE:FF
   run `mcp-server-fireboard call get_status` in a third terminal. Note whether `data_age_seconds` stays small (WiFi
   uploads go on), and whether the fan and the screen keep following the setpoint. Then `disconnect`, and note whether
   anything changes.
+
+- `F-BLE-READING`: set the device to Celsius, turn `notify` on for the characteristic that sends the readings, and
+  compare a message with the screen, then do the same in Fahrenheit. Confirmed: each probe's message has the form in
+  the results below, with `degreetype` 1 in Celsius and 2 in Fahrenheit. Refuted: a name, type, or number differs.
 
 Stop `btmon` with Ctrl-C. Record in the Bluetooth issue: the listing with the address removed, which characteristic
 changed with which probe, a few sample values with what the screen showed, and the two answers above.
@@ -435,3 +439,4 @@ changed with which probe, a few sample values with what the screen showed, and t
 | `F-OFFLINE` | 4 |
 | `F-UNPLUG` | 4 |
 | `F-SESSIONS-ALL` | 1 |
+| `F-BLE-READING` | 6 |

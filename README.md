@@ -501,6 +501,7 @@ each one is checked.
 | `F-OFFLINE` | medium | simulator-only |
 | `F-UNPLUG` | medium | simulator-only |
 | `F-SESSIONS-ALL` | medium | simulator-only |
+| `F-BLE-READING` | medium | simulator-only |
 
 ## MCP practices
 

@@ -29,6 +29,7 @@ class Channel:
     enabled: bool
     reading: Reading | None
     alert_max: Reading | None
+    alert_number: float | None = None  # the alert's number when the channel gives no unit for it; never a temperature
 
 
 @dataclass(frozen=True)
@@ -89,3 +90,14 @@ class Series:
     channel: int | None
     kind: Literal["probe", "drive"]
     points: Points
+    unit: Literal["F", "C"] | None = None  # what the chart came in; the points are F. None: a Drive, or joined charts
+
+
+@dataclass(frozen=True)
+class KeptAlert:
+    """A probe's one enabled alert, as FireBoard had it when a cook's chart was fetched."""
+
+    label: str
+    channel: int
+    value_f: float
+    unit_from: Literal["reading", "chart"]  # chart: the device had no reading then, so nothing else told the unit

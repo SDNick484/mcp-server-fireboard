@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from fireboard_mcp import store as store_module
-from fireboard_mcp.models import Channel, Cook, Device, Drive, Reading, Series, Session, Snapshot
+from fireboard_mcp.models import Channel, Cook, Device, Drive, KeptAlert, Reading, Series, Session, Snapshot
 from fireboard_mcp.store import (
     DiscoveryTopic,
     DriveChange,
@@ -366,6 +366,25 @@ def test_a_finished_cook_is_kept_with_its_chart(store):
         ("Pit", [(START, 225.0), (START + 60, 226.5)])
     ]
     assert store.cook("k1", NOW + HOUR) is None
+
+
+def test_the_alerts_of_a_finished_cook_are_kept_and_an_older_cook_has_none(store):
+    alerts = (KeptAlert("Brisket", 2, 203.0, "chart"),)
+    store.save_cook(cook(NOW), (), None, alerts)
+    assert store.cook("k1", NOW).alerts == alerts
+    with store.write() as db:
+        db.execute("UPDATE cooks SET data = json_remove(data, '$.alerts')")
+    assert store.cook("k1", NOW).alerts == ()
+
+
+def test_a_snapshot_from_before_alert_numbers_still_loads(store):
+    store.save_snapshot(snapshot())
+    with store.write() as db:
+        for number in range(3):
+            db.execute(f"UPDATE snapshot SET data = json_remove(data, '$.devices[0].channels[{number}].alert_number')")
+    with store.read() as db:
+        assert "alert_number" not in db.execute("SELECT data FROM snapshot").fetchone()[0]
+    assert store.snapshot() == snapshot()
 
 
 def test_cooks_are_newest_first(store):

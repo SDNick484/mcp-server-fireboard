@@ -12,13 +12,14 @@ from fireboard_mcp.config import Cooker
 
 INTERFACE = {
     models.Reading: "value unit observed_at source",
-    models.Channel: "number label enabled reading alert_max",
+    models.Channel: "number label enabled reading alert_max alert_number",
     models.Drive: "output_percent output_raw setpoint channel mode mode_raw lid_paused observed_at",
     models.Device: "uuid key title model numeric_id channels drive battery_percent channel_count",
     models.Snapshot: "devices fetched_at source problems",
     models.Session: "id title started ended device_refs",
     models.Cook: "title device_key started ended sessions",
-    models.Series: "device_key label channel kind points",
+    models.Series: "device_key label channel kind points unit",
+    models.KeptAlert: "label channel value_f unit_from",
     Cooker: "name type channel device minimum_f maximum_f max_increase_f max_fan_percent advice",
 }
 

@@ -159,7 +159,7 @@ profile's channel, else a probe whose label holds pit, grill, ambient, smoker, e
 | `fireboard_get_cook` | The live cook: each probe's temperature, target, rate, stall, and finish range, and whether the pit is holding | 0 with `track`, else up to 3, and 1 for each other device that is cooking |
 | `fireboard_set_probe_target` | Keeps a probe's target here for finish times; FireBoard's own alerts are unchanged | 0, or 1 when the device list is over a day old |
 | `fireboard_list_cooks` | Lists past and live cooks, newest first, with FireBoard's 24 hour sessions joined into one | 0 to 2 |
-| `fireboard_get_cook_history` | One cook's statistics, pit stability, and thinned series, alone or beside another cook at the same elapsed time | 1 for each day of cooking not yet saved, and 1 when the list is old |
+| `fireboard_get_cook_history` | One cook's statistics, pit stability, and thinned series, alone or beside another cook at the same elapsed time | 1 for each day of cooking not yet saved, 1 when the list is old, and 1 when a chart was fetched and an alert's unit is not known |
 | `fireboard_send_feedback` | Off unless `FIREBOARD_FEEDBACK=on`: saves a report about a flaw in these tools on this machine, and returns a prefilled issue link for the person to read and open | 0 |
 | `fireboard_set_drive_target` | Experimental: sets the pit target that the Drive holds, within the cooker profile's limits, and reads it back | 2 to 5 |
 | `fireboard_drive_off` | Experimental: tells the Drive fan to stop, and stops a target change that is running | 1, 1 to read it back, and 1 if no device list is stored |
@@ -168,8 +168,12 @@ A probe target is separate from the Drive: it is what finish times and Home Assi
 an alert that FireBoard has on a food probe is used.
 
 **Check your alerts after you change the unit on the device.** FireBoard keeps an alert's number and does not convert
-it: an alert at 150 F becomes 150 C, in its app too, and this server counts toward the same number. While a FireBoard is
-off, its alerts cannot be read, so a past cook then shows no target.
+it: an alert at 150 F becomes 150 C, in its app too, and this server counts toward the same number.
+
+**A past cook's target** is the alert that FireBoard had when this server first fetched the whole cook, and it is kept
+with the cook. While a FireBoard is off, it gives no unit for an alert. The unit is then taken from the chart fetched
+within a minute of it, and the answer says so. A cook that was kept without its alert, as every version before this one
+did, shows no target until the FireBoard is on with a probe plugged in, and the answer says that too.
 
 ## Who may call what
 
@@ -502,6 +506,7 @@ each one is checked.
 | `F-UNPLUG` | medium | simulator-only |
 | `F-SESSIONS-ALL` | medium | simulator-only |
 | `F-BLE-READING` | medium | simulator-only |
+| `F-ALERT-OFF` | low | simulator-only |
 
 ## MCP practices
 

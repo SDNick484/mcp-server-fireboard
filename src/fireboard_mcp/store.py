@@ -32,7 +32,7 @@ from typing import Any, Literal
 from pydantic import TypeAdapter, ValidationError
 
 from .errors import FireBoardError
-from .models import Cook, Device, Drive, Points, Reading, Series, Session, Snapshot
+from .models import Cook, Device, Drive, KeptAlert, Points, Reading, Series, Session, Snapshot
 
 log = logging.getLogger(__name__)
 
@@ -120,6 +120,7 @@ class FinishedCook:
     cook: Cook
     series: tuple[Series, ...]  # thinned
     statistics: Mapping[str, Any]  # what was worked out from the whole chart before it was thinned
+    alerts: tuple[KeptAlert, ...] = ()  # none in a cook that an earlier version kept
 
 
 @dataclass(frozen=True)
@@ -529,9 +530,15 @@ class Store:
 
     # --- finished cooks ---------------------------------------------------------------------------
 
-    def save_cook(self, cook: Cook, series: tuple[Series, ...], statistics: Mapping[str, Any] | None = None) -> None:
+    def save_cook(
+        self,
+        cook: Cook,
+        series: tuple[Series, ...],
+        statistics: Mapping[str, Any] | None = None,
+        alerts: tuple[KeptAlert, ...] = (),
+    ) -> None:
         """Keep a finished cook with its thinned chart. ``statistics`` is any JSON object."""
-        finished = FinishedCook(cook, series, statistics or {})
+        finished = FinishedCook(cook, series, statistics or {}, alerts)
         with self.write() as db:
             db.execute(
                 "INSERT OR REPLACE INTO cooks (device_key, started, ended, title, data) VALUES (?, ?, ?, ?, ?)",

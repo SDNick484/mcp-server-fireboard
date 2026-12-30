@@ -25,6 +25,18 @@ TOTAL_POINTS = 720  # over all the probes of one answer
 MAX_PROBES = 12
 CHECKPOINTS = 12  # rows of a comparison over time
 _CLOSEST = 5
+ALERT_KEPT = (
+    "A target from fireboard_alert_kept is the alert FireBoard had when this server fetched the cook's chart, which "
+    "may not be what the cook aimed for."
+)
+UNIT_FROM_CHART = (
+    "FireBoard gave no reading from the device then, so the unit of its alert was taken from the chart fetched with it."
+)
+ALERT_UNREAD = (
+    "A probe with no target has a FireBoard alert, but the device is off or has no probe, and FireBoard then gives no "
+    "unit for it. For a target, turn the device on with a probe plugged in and ask again, or ask the person what they "
+    "aimed for."
+)
 
 
 class CookOut(TypedDict):
@@ -59,7 +71,8 @@ class ProbeOut(TypedDict):
     max: float
     mean: float  # over time
     target: float | None
-    target_source: str | None  # set_here, or fireboard_alert_today: the alert set now, maybe not then
+    # set_here, fireboard_alert_kept (the alert when the chart was fetched), or fireboard_alert_today (the one set now)
+    target_source: str | None
     minutes_to_target: float | None  # since the cook began; None: no target, or not reached in the window
     points: list[list[float]]  # [minutes since the cook began, temperature]
 
@@ -279,7 +292,7 @@ async def _comparison(
         this_f, other_f = at_time(probe, started, end_s), at_time(match, earlier, end_s)
         target = None
         if not (mine_pit and probe.number == mine_pit[0].number):
-            target = await cooks.target_of(this.listed, probe)
+            target = await cooks.target_of(this, probe)
         target_f = None if target is None else target[0]
         rows: list[list[float | None]] = []
         for at in steps:
@@ -350,7 +363,8 @@ async def fireboard_get_cook_history(
     Temperatures are in the device's unit, given in unit; times are minutes since the cook began. A finished cook's
     data does not age; for a live one data_age_seconds is the age of its newest reading, up to a few minutes. It costs
     1 FireBoard API call for each session (a day of cooking) not yet saved, then 0 once a cook is finished; 1 more
-    when the list of cooks is over 10 minutes old. "previous" may fetch up to 3 earlier cooks to find one.
+    when the list of cooks is over 10 minutes old, and 1 more when a chart was fetched and an alert's unit is not
+    known. "previous" may fetch up to 3 earlier cooks to find one.
     """
     with reads.counting() as call:
         found, freshness = await cooks.listed()
@@ -398,7 +412,12 @@ async def fireboard_get_cook_history(
                 call.note("A probe with no reading between start and end is left out.")
                 continue
             is_pit = pit is not None and probe.number == pit[0].number
-            target = None if is_pit else await cooks.target_of(one, probe)
+            target = None if is_pit else await cooks.target_of(this, probe)
+            if target is None and not is_pit and cooks.alert_unread(this, probe):
+                call.note(ALERT_UNREAD)
+            alert = cooks.kept_alert(this, probe)
+            if target is not None and target[1] == "fireboard_alert_kept" and alert and alert.unit_from == "chart":
+                call.note(UNIT_FROM_CHART)
             values = [v for _, v in points]
             rows.append(
                 {
@@ -418,6 +437,8 @@ async def fireboard_get_cook_history(
             )
         if any(r["target_source"] == "fireboard_alert_today" for r in rows) and not one.live:
             call.note("Targets are the alerts FireBoard has set today, which may not be what this cook aimed for.")
+        if any(r["target_source"] == "fireboard_alert_kept" for r in rows) and not one.live:
+            call.note(ALERT_KEPT)
 
         pit_out: PitOut | None = None
         if pit is None:

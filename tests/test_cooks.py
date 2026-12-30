@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import json
 import random
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from mcp import Client
 
-from fireboard_mcp import app, cooks, server
+from fireboard_mcp import app, cooks, live, server
 from fireboard_mcp.errors import FireBoardError
-from fireboard_mcp.models import Device, Series, Session
-from fireboard_mcp.sim import Simulator
+from fireboard_mcp.models import Channel, Device, Reading, Series, Session
+from fireboard_mcp.sim import Simulator, cloud
 from fireboard_mcp.toolsets import cooks as tools
 
 from . import simulated
@@ -162,8 +163,11 @@ async def test_the_26_hour_cook_is_one_cook_and_costs_nothing_the_second_time(on
         assert (listed["sessions"], listed["duration_minutes"], listed["saved"]) == (2, 26 * 60, False)
         first = await ask(client, HISTORY, max_points=8)
         assert (first["api_calls_used"], charts(sim), first["complete"]) == (2, 2, True)
-        # The device is off by now, and then FireBoard gives no unit for a channel, so its alert cannot be read.
-        assert (probe(first, "Brisket")["target"], probe(first, "Brisket")["minutes_to_target"]) == (None, None)
+        # The device is off by now, and FireBoard gives no unit for a channel then: the chart tells it.
+        brisket = probe(first, "Brisket")
+        assert (brisket["target"], brisket["target_source"]) == (203, "fireboard_alert_kept")
+        assert 24 * 60 < brisket["minutes_to_target"] <= 26 * 60
+        assert tools.UNIT_FROM_CHART in first["notes"]
         assert all(len(p["points"]) <= 8 for p in first["probes"])
         cooks._parts.clear()  # as after a restart: the answer comes from the store
         again = await ask(client, HISTORY, max_points=8)
@@ -179,6 +183,166 @@ async def test_a_target_reached_after_the_rollover_counts_from_the_start_of_the_
     assert brisket["target_source"] == "set_here" and 24 * 60 < brisket["minutes_to_target"] < 25.4 * 60
 
 
+# --- a target from an alert ---------------------------------------------------------------------------
+
+
+def alter(monkeypatch: pytest.MonkeyPatch, change: Callable[[dict[str, Any]], None]) -> None:
+    """Change what devices.json says of channel 2, the brisket."""
+    real = Simulator._device
+
+    def device(self: Simulator, box: Any) -> dict[str, Any]:
+        found = real(self, box)
+        change(next(c for c in found["channels"] if c["channel"] == 2))
+        return found
+
+    monkeypatch.setattr(Simulator, "_device", device)
+
+
+def set_unit(sim: Simulator, unit: Any, alert_f: float) -> None:
+    """The device's unit from now on. FireBoard does not convert an alert, so give what its number now means in F."""
+    (box,) = sim.script.boxes
+    runs = tuple(
+        replace(r, probes=tuple(replace(p, target=alert_f) if p.target else p for p in r.probes)) for r in box.runs
+    )
+    sim.script = replace(sim.script, boxes=(replace(box, unit=unit, runs=runs),))
+    sim._pieces = cloud._pieces(sim.script)
+
+
+def log_at(sim: Simulator, temp: float, degreetype: int = 2) -> dict[str, Any]:
+    return {"temp": temp, "created": sim._iso(sim.elapsed), "degreetype": degreetype}
+
+
+def aim(answer: dict[str, Any]) -> tuple[Any, Any]:
+    brisket = probe(answer, "Brisket")
+    return brisket["target"], brisket["target_source"]
+
+
+def off(sim: Simulator) -> None:
+    """An hour after the end: the device is off, and its session is closed for good."""
+    sim.goto(13 * 3600)
+
+
+async def test_a_celsius_alert_of_a_device_that_is_off_is_read_as_celsius(on):
+    sim = on("steady", "start")
+    set_unit(sim, "C", 203)
+    off(sim)
+    async with Client(server.mcp) as client:
+        answer = await ask(client, HISTORY)
+    # 95 C. As a Fahrenheit number it would have been reached within the first two hours.
+    assert aim(answer) == (203, "fireboard_alert_kept") and probe(answer, "Brisket")["minutes_to_target"] > 600
+
+
+async def test_the_alert_of_a_device_that_is_on_is_kept_too_and_needs_no_chart_for_its_unit(on, monkeypatch):
+    sim = on("steady", "start")
+    off(sim)
+    alter(monkeypatch, lambda c: c.update(degreetype=2, last_templog=log_at(sim, 70)))
+    async with Client(server.mcp) as client:
+        first = await ask(client, HISTORY)
+        assert aim(first) == (203, "fireboard_alert_kept")
+        assert tools.ALERT_KEPT in first["notes"] and tools.UNIT_FROM_CHART not in first["notes"]
+
+
+async def test_an_unplugged_probe_takes_the_unit_of_the_other_one(on, monkeypatch):
+    sim = on("steady", "start")
+    set_unit(sim, "C", 203)
+    off(sim)
+    monkeypatch.setattr(Simulator, "_temps", lambda *_: [{"channel": 1, **log_at(sim, 20, 1)}])
+    async with Client(server.mcp) as client:
+        answer = await ask(client, HISTORY)
+    assert (answer["unit"], aim(answer)) == ("C", (95, "fireboard_alert_kept"))
+    assert tools.UNIT_FROM_CHART not in answer["notes"]
+
+
+async def test_a_kept_alert_outlives_a_change_of_unit_and_no_chart_is_fetched_again(on):
+    sim = on("steady", "start")
+    off(sim)
+    async with Client(server.mcp) as client:
+        first = await ask(client, HISTORY)
+        cooks._parts.clear()
+        set_unit(sim, "C", 397.4)  # 203 F became 203 C
+        sim.advance(hours=30)  # the stored device list is too old by then
+        again = await ask(client, HISTORY)
+    assert (charts(sim), again["api_calls_used"]) == (1, 2)  # the two lists
+    assert again["probes"] == first["probes"] and aim(again) == (203, "fireboard_alert_kept")
+
+
+async def test_a_chart_is_no_unit_for_a_device_list_from_another_time(on):
+    sim = on("steady", "start")
+    off(sim)
+    async with Client(server.mcp) as client:
+        await ask(client, LIST)  # with 203 in F
+        set_unit(sim, "C", 203)  # changed in the meantime, and the alert set again, at 95 C
+        sim.advance(minutes=5)
+        answer = await ask(client, HISTORY)
+    # 203 C, or 95 F, would be a mix of the two times. It cost one more device list.
+    assert aim(answer) == (203, "fireboard_alert_kept") and answer["api_calls_used"] == 2
+
+
+async def test_without_a_new_device_list_there_is_no_target_and_the_answer_says_why(on):
+    sim = on("steady", "start")
+    off(sim)
+    async with Client(server.mcp) as client:
+        await ask(client, LIST)
+        sim.advance(minutes=5)
+        sim.fail(503, path="devices.json", times=9)
+        answer = await ask(client, HISTORY)
+    assert aim(answer) == (None, None) and tools.ALERT_UNREAD in answer["notes"]
+    assert probe(answer, "Brisket")["minutes_to_target"] is None and probe(answer, "Brisket")["points"]
+
+
+async def test_a_cook_kept_by_an_earlier_version_has_no_target_until_the_device_is_on(on, monkeypatch):
+    sim = on("steady", "start")
+    off(sim)
+    async with Client(server.mcp) as client:
+        await ask(client, HISTORY)
+        cooks._parts.clear()
+        with app.get_source().store.write() as db:  # as it was stored before alerts were kept
+            db.execute("UPDATE cooks SET data = json_remove(data, '$.alerts')")
+        quiet = await ask(client, HISTORY)
+        assert aim(quiet) == (None, None) and tools.ALERT_UNREAD in quiet["notes"] and quiet["api_calls_used"] == 0
+        sim.advance(hours=30)
+        alter(monkeypatch, lambda c: c.update(degreetype=2, last_templog=log_at(sim, 70)))
+        lit = await ask(client, HISTORY)
+    assert aim(lit) == (203, "fireboard_alert_today") and tools.ALERT_UNREAD not in lit["notes"]
+
+
+@pytest.mark.parametrize("alerts", [[203, 165], []])
+async def test_several_alerts_or_none_are_no_target(on, monkeypatch, alerts):
+    sim = on("steady", "start")
+    off(sim)
+    alter(monkeypatch, lambda c: c.update(alerts=[{"temp_max": a, "enabled": True} for a in alerts]))
+    async with Client(server.mcp) as client:
+        answer = await ask(client, HISTORY)
+    assert aim(answer) == (None, None) and tools.ALERT_UNREAD not in answer["notes"]
+
+
+async def test_a_probe_with_another_label_now_gives_no_target(on, monkeypatch):
+    sim = on("steady", "start")
+    off(sim)
+    alter(monkeypatch, lambda c: c.update(channel_label="Ribs"))
+    async with Client(server.mcp) as client:
+        assert aim(await ask(client, HISTORY)) == (None, None)
+
+
+def test_two_units_among_the_readings_tell_none():
+    def channel(number: int, unit: Any) -> Channel:
+        return Channel(number, "", True, Reading(70, unit, T0, "cloud"), None)
+
+    empty = Channel(3, "Brisket", True, None, None, alert_number=203)
+    device = replace(DEVICES[0], channels=(channel(1, "F"), channel(2, "C"), empty))
+    assert cooks._alert_f(device, empty, "F") is None
+    assert cooks._alert_f(replace(device, channels=(channel(2, "C"), empty)), empty, "F") == (397.4, "reading")
+
+
+def test_the_live_cook_never_takes_an_alert_without_a_unit():
+    channel = Channel(2, "Brisket", True, None, None, alert_number=203)
+    food = live.food_now(channel, [(0.0, 150.0)], [], None, 60.0)
+    assert (food.target_f, food.target_source) == (None, None)
+
+
+# --- more of the tools --------------------------------------------------------------------------------
+
+
 async def test_part_of_a_cook_is_marked_never_saved_and_finished_by_asking_again(on):
     sim = on("long-cook", "done")
     async with Client(server.mcp) as client:
@@ -191,7 +355,8 @@ async def test_part_of_a_cook_is_marked_never_saved_and_finished_by_asking_again
         assert not (await ask(client, LIST))["cooks"][0]["saved"]
         sim.advance(seconds=306)
         whole = await ask(client, HISTORY)
-        assert (whole["complete"], whole["api_calls_used"], charts(sim)) == (True, 1, 2)
+        # The second chart, and a device list as new as it: the device is off, and its alert has no unit.
+        assert (whole["complete"], whole["api_calls_used"], charts(sim)) == (True, 2, 2)
         assert (await ask(client, LIST))["cooks"][0]["saved"]
 
 

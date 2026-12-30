@@ -8,6 +8,10 @@ long cook can need more than the budget has. What could be fetched is then retur
 sessions already closed are remembered in this process so that asking again goes on from there, and nothing is
 stored until every session is in.
 
+The alerts that FireBoard has at that moment are kept with the chart. A device that is off gives no unit for its
+alerts, and the chart fetched along with them is the only thing that tells it. A chart from another time never does,
+because an alert's number stays when the unit changes: the wrong unit is worse than no target.
+
 Times are Unix seconds and temperatures degrees F. The tools convert.
 """
 
@@ -21,10 +25,11 @@ import weakref
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
+from typing import Literal
 
 from . import analysis, app, lookup, reads
 from .errors import FireBoardError
-from .models import Channel, Cook, Device, Points, Series, Session
+from .models import Channel, Cook, Device, KeptAlert, Points, Series, Session
 from .parse import device_key
 from .source import CloudSource
 from .store import DAY_S, FinishedCook, StateUnavailable
@@ -35,6 +40,7 @@ JOIN_S = 20 * 60  # a session that starts this soon after the last one ended is 
 LIVE_CHART_S = 90.0  # a live session's chart is not fetched again sooner
 KEEP_POINTS = 1000  # a kept series has at least this many, where the chart has them
 KEEP_SPACING_S = 75.0  # and one for this many seconds, so that thinning leaves no gap that looks like missing data
+TOGETHER_S = 60.0  # a chart and a device list fetched this close together are in one unit
 PREVIOUS_FETCHES = 3  # how many unsaved cooks "previous" looks at in one request
 _PARTS_KEPT = 32
 _NAMES_SHOWN = 8
@@ -62,6 +68,7 @@ class Loaded:
     parts: int  # how many sessions are in the series
     saved: bool
     failure: FireBoardError | None = None  # why parts are missing
+    alerts: tuple[KeptAlert, ...] = ()  # as FireBoard had them when the newest chart was fetched
 
     @property
     def complete(self) -> bool:
@@ -203,6 +210,7 @@ class _Part:
     series: tuple[Series, ...]
     closed: bool  # the session had ended, so this chart will not change
     at: float
+    alerts: tuple[KeptAlert, ...] = ()
 
 
 _parts: dict[tuple[str, str, int], _Part] = {}
@@ -238,7 +246,7 @@ def _merge(one: Listed, parts: Sequence[tuple[Series, ...]]) -> tuple[Series, ..
             _, points = probes.setdefault((*name, seen[name]), (series, {}))
             points.update(series.points)
     return tuple(
-        replace(series, device_key=one.cook.device_key, points=tuple(sorted(points.items())))
+        replace(series, device_key=one.cook.device_key, points=tuple(sorted(points.items())), unit=None)
         for series, points in probes.values()
         if points
     )
@@ -252,6 +260,60 @@ def _stored_cook(source: CloudSource, cook: Cook) -> FinishedCook | None:
     if found is None or [s.id for s in found.cook.sessions] != [s.id for s in cook.sessions]:
         return None
     return found
+
+
+def _alert_f(
+    device: Device, channel: Channel, chart_unit: reads.Unit | None = None
+) -> tuple[float, Literal["reading", "chart"]] | None:
+    """A channel's alert in F, and what told its unit. None: there is no one alert, or its unit is not known."""
+    # ASSUMPTION F-ALERT: an alert is in the unit that the device is set to now, which every reading shows.
+    if channel.alert_max is not None:
+        return reads.to_f(channel.alert_max.value, channel.alert_max.unit), "reading"
+    if channel.alert_number is None:
+        return None
+    units = {c.reading.unit for c in device.channels if c.reading is not None}
+    if units:  # only this probe is out
+        return (reads.to_f(channel.alert_number, units.pop()), "reading") if len(units) == 1 else None
+    # ASSUMPTION F-ALERT-OFF: with no reading at all, a chart fetched now is still in the alert's unit.
+    return None if chart_unit is None else (reads.to_f(channel.alert_number, chart_unit), "chart")
+
+
+def _channel_of(device: Device, series: Series) -> Channel | None:
+    """The channel, only while it is the same probe: one that is labeled otherwise now holds other food."""
+    if series.channel is None:
+        return None
+    channel = next((c for c in device.channels if c.number == series.channel), None)
+    return channel if channel is not None and _fold(channel.label) == _fold(series.label) else None
+
+
+async def _alerts_with(one: Listed, part: _Part) -> tuple[KeptAlert, ...]:
+    """The alerts of the cook's probes as of a chart that was fetched just now.
+
+    Costs a call only when an alert has no unit and the device list is not as new as the chart.
+    """
+    mine = [s for s in _own(part.series, one) if s.kind == "probe"]
+    device, chart_unit = one.device, None
+    if device is None:
+        return ()
+    pairs = [(s, _channel_of(device, s)) for s in mine]
+    if any(c is not None and c.alert_number is not None and _alert_f(device, c) is None for _, c in pairs):
+        try:
+            snapshot, _ = await reads.current(max_age_s=TOGETHER_S)
+        except FireBoardError:
+            return ()
+        device = next((d for d in snapshot.devices if d.key == one.cook.device_key), None)
+        if device is None:
+            return ()
+        units = {s.unit for s in mine}
+        if len(units) == 1 and abs(snapshot.fetched_at.timestamp() - part.at) <= TOGETHER_S:
+            chart_unit = units.pop()
+    kept = []
+    for series in mine:
+        channel = _channel_of(device, series)
+        found = None if channel is None else _alert_f(device, channel, chart_unit)
+        if channel is not None and found is not None:
+            kept.append(KeptAlert(series.label, channel.number, *found))
+    return tuple(kept)
 
 
 async def is_saved(one: Listed) -> bool:
@@ -268,9 +330,10 @@ async def load(one: Listed) -> Loaded:
         cook = one.cook
         kept = await asyncio.to_thread(_stored_cook, source, cook)
         if kept is not None:
-            return Loaded(one, kept.series, len(cook.sessions), saved=True)
+            return Loaded(one, kept.series, len(cook.sessions), saved=True, alerts=kept.alerts)
 
-        parts: list[tuple[Series, ...]] = []
+        parts: list[_Part] = []
+        new: tuple[tuple[str, str, int], _Part] | None = None  # the last one fetched here
         every_part_has_readings = True
         failure: FireBoardError | None = None
         for session in cook.sessions:
@@ -290,21 +353,27 @@ async def load(one: Listed) -> Loaded:
                 part = _Part(series, session.ended is not None, now)
                 _parts.pop(key, None)
                 _parts[key] = part
+                new = key, part
                 while len(_parts) > _PARTS_KEPT:
                     del _parts[next(iter(_parts))]
-            parts.append(part.series)
+            parts.append(part)
             every_part_has_readings &= any(s.kind == "probe" and s.points for s in _own(part.series, one))
 
-        series = _merge(one, parts)
+        if new is None:
+            alerts = max(parts, key=lambda p: p.at).alerts
+        else:
+            alerts = await _alerts_with(one, new[1])
+            _parts[new[0]] = replace(new[1], alerts=alerts)
+        series = _merge(one, [p.series for p in parts])
         saved = False
         # A cook that may still grow, is not all here, or has an empty part is never kept as the whole cook.
         if one.final and len(parts) == len(cook.sessions) and every_part_has_readings:
             try:
-                await asyncio.to_thread(source.store.save_cook, cook, series)
+                await asyncio.to_thread(source.store.save_cook, cook, series, None, alerts)
                 saved = True
             except StateUnavailable:
                 log.warning("cooks: a finished cook could not be saved")
-        return Loaded(one, series, len(parts), saved, failure)
+        return Loaded(one, series, len(parts), saved, failure, alerts)
 
 
 # --- which series is which --------------------------------------------------------------------------
@@ -482,16 +551,17 @@ async def setpoint_f(cook: Cook) -> float | None:
     return found[len(found) // 2] if found else None
 
 
-async def target_of(listed_cook: Listed, probe: Probe) -> tuple[float, str] | None:
+def kept_alert(loaded: Loaded, probe: Probe) -> KeptAlert | None:
+    name = (probe.channel, _fold(probe.series.label))
+    return next((a for a in loaded.alerts if (a.channel, _fold(a.label)) == name), None)
+
+
+async def target_of(loaded: Loaded, probe: Probe) -> tuple[float, str] | None:
     """The temperature a probe was waiting for, in F, and where it comes from."""
+    listed_cook = loaded.listed
     device = listed_cook.device
-    if probe.channel is None or device is None:
-        return None
-    channel = next((c for c in device.channels if c.number == probe.channel), None)
-    # Only for the same probe: a channel that is labeled otherwise now holds other food.
-    if channel is None or _fold(channel.label) != _fold(probe.series.label):
-        return None
-    if listed_cook.live:
+    channel = None if device is None else _channel_of(device, probe.series)
+    if device is not None and channel is not None and listed_cook.live:
         try:
             targets = await asyncio.to_thread(app.get_source().store.targets, device.key)
         except StateUnavailable:
@@ -499,10 +569,24 @@ async def target_of(listed_cook: Listed, probe: Probe) -> tuple[float, str] | No
         for target in targets:
             if target.channel == probe.channel:
                 return reads.to_f(target.value, target.unit), "set_here"
-    # ASSUMPTION F-ALERT: an alert is in the channel's unit. It is today's alert, not the cook's.
-    if channel.alert_max is None:
-        return None
-    return reads.to_f(channel.alert_max.value, channel.alert_max.unit), "fireboard_alert_today"
+    now = None if device is None or channel is None else _alert_f(device, channel)
+    today = None if now is None else (now[0], "fireboard_alert_today")
+    alert = kept_alert(loaded, probe)
+    kept = None if alert is None else (alert.value_f, "fireboard_alert_kept")
+    # A finished cook's kept alert is nearer to the cook, and does not change with the device after it.
+    return (today or kept) if listed_cook.live else (kept or today)
+
+
+def alert_unread(loaded: Loaded, probe: Probe) -> bool:
+    """Whether the probe has an alert now that nothing tells the unit of."""
+    device = loaded.listed.device
+    channel = None if device is None else _channel_of(device, probe.series)
+    return (
+        device is not None
+        and channel is not None
+        and channel.alert_number is not None
+        and _alert_f(device, channel) is None
+    )
 
 
 # --- comparing ----------------------------------------------------------------------------------------

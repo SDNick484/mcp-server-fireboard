@@ -246,29 +246,30 @@ def _channel(entry: dict[str, Any], number: int, latest: Reading | None, now: da
     if latest is not None and _newer(latest, reading):
         reading = latest
     enabled = _flag(entry.get("enabled"))
+    # ASSUMPTION F-ALERT: an alert is in the channel's unit, and goes off over its temp_max. The number stays when
+    # the device's unit changes, so 150 F becomes 150 C, in FireBoard's app too.
+    high = _alert_high(entry.get("alerts"), reading)
+    high_unit = reading.unit if reading else unit
     return Channel(
         number=number,
         label=_text(entry.get("channel_label")),
         enabled=reading is not None if enabled is None else enabled,
         reading=reading,
-        alert_max=_alert_max(entry.get("alerts"), reading, unit, now, source),
+        alert_max=None if high is None or high_unit is None else Reading(high, high_unit, now, source),
+        # A device that is off gives no unit, and its own degreetype can be a day behind, so it is not read.
+        alert_number=high if high_unit is None else None,
     )
 
 
-def _alert_max(alerts: Any, reading: Reading | None, unit: Unit | None, now: datetime, source: str) -> Reading | None:
+def _alert_high(alerts: Any, reading: Reading | None) -> float | None:
     """The one enabled alert's ``temp_max`` above the current temperature; None when there are none or several."""
-    # ASSUMPTION F-ALERT: an alert is in the channel's unit, and goes off over its temp_max. The number stays when
-    # the device's unit changes, so 150 F becomes 150 C, in FireBoard's app too.
-    unit = reading.unit if reading else unit
-    if unit is None:
-        return None
     highs: list[float] = []
     for alert in _list(alerts):
         if isinstance(alert, dict) and alert.get("enabled") is True:
             high = _number(alert.get("temp_max"), *_DEGREES)
             if high is not None and (reading is None or high > reading.value):
                 highs.append(high)
-    return Reading(highs[0], unit, now, source) if len(highs) == 1 else None
+    return highs[0] if len(highs) == 1 else None
 
 
 # --- the Drive log ----------------------------------------------------------------------------
@@ -399,7 +400,8 @@ def parse_chart(raw: Any, *, devices: Sequence[Device] = ()) -> tuple[tuple[Seri
             problems.append(f"{where} was dropped: its unit is not known")
             continue
         points = _points(times, values, kind, unit)
-        series.append(Series(device_key=key, label=label, channel=channel, kind=kind, points=points))
+        sent_in = unit if kind == "probe" else None
+        series.append(Series(device_key=key, label=label, channel=channel, kind=kind, points=points, unit=sent_in))
     return tuple(series), tuple(problems)
 
 

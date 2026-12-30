@@ -123,9 +123,10 @@ With `drive=1` the chart then has no extra series.
 `track` ran, and a comparison missed two moments out of three. Fixed, and seen to work on the device 23 hours in.
 
 **Found**: without `track`, a cook that went over the rollover counted its time from the rollover, because only the live
-session's chart was fetched. Fixed: `get_cook` fetches the charts of the sessions before too, once. The fix is tested on
-the simulator, and has not been seen on the device yet: with an empty config directory, no `track`, and a session list with
-a rollover in it, `get_cook` has to show the same start as `list_cooks`.
+session's chart was fetched. Fixed: `get_cook` fetches the charts of the sessions before too, once. Seen to work
+on the device on 2026-12-29, with an empty history, no `track`, and a cook of 5 sessions and 102 hours. The first answer took
+6 calls, went back 3 sessions, and said that it was not all there. The second took 1 more and had the whole cook, from 3
+minutes after the start that `list_cooks` gives, where the first chart begins.
 
 **2026-12-28**, the same device, still on, with one dump and one `list_cooks`, both reads.
 

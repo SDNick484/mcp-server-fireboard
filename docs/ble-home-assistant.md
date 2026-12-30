@@ -82,8 +82,8 @@ them until this is checked. This limit applies to every column of the table.
   version and other keys, and brand assets ([HACS](https://www.hacs.xyz/docs/publish/integration/)). So it would be a
   new repository.
 - Discovery takes a `bluetooth` matcher in the manifest
-  ([developer documentation](https://contributors.home-assistant.io/core/integrations/bluetooth/)). What a FireBoard
-  advertises was not recorded.
+  ([developer documentation](https://contributors.home-assistant.io/core/integrations/bluetooth/)). That a FireBoard
+  advertises was seen, but not whether it names its service there, which a matcher could use.
 - The same page asks for a new client for each connection and for retries, and recommends `bleak-retry-connector`. The
   integration would also need this project's parser, as a copy or a new shared package.
 - By comparison, the `ble` command and the discovery in `track` are already written and tested against fakes.

@@ -44,18 +44,26 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "Logins and writes count toward the limit of 17 calls in 5 minutes, like reads",
         "docs.fireboard.io/app/app-api/ gives one limit for all calls and names no exception",
         "medium",
+        note=_RUN_4
+        + "not settled, because no limit was met. 21 reads of devices.json with curl, 20 of them within 3 seconds, "
+        "were all answered with 200, and the documentation allows 17. So the limit is not strictly held at 17 in 5 "
+        "minutes, or not for such a burst. What the real one is was not looked for. No login or write was sent.",
     ),
     Assumption(
         "F-LIMIT-APP",
         "The FireBoard app and website on the same network do not use up the same limit",
         "our guess: the documentation says only that the limit is per IP address",
         "low",
+        note=_RUN_4
+        + "not settled. The person used the app on the same WiFi for 4 minutes, over 20 screens, and then 21 reads "
+        "were all answered. That says nothing about sharing, because no limit was met at all (F-LIMIT-ALL).",
     ),
     Assumption(
         "F-BLOCK",
         "A call made during a 429 block fails and makes the block longer",
         "docs.fireboard.io/app/app-api/: calls are blocked until the request rate falls below the threshold",
         "medium",
+        note=_RUN_4 + "not settled. There was no 429 to try it with (F-LIMIT-ALL).",
     ),
     Assumption(
         "F-DEVICES",

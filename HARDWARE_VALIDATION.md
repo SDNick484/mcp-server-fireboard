@@ -1,8 +1,9 @@
 # Hardware validation (FireBoard)
 
 Steps 1, 2, and 6 have run once, on 2026-12-25, on a FireBoard 2 Drive with no Drive fan, and the parts of step 1 that
-need more than a day on 2026-12-26 to 29. What was seen is under each of them. Still open: in step 1, what needs the
-fan, how long a login lasts, leftover channels, and a long list of sessions; in step 6, the fan; and all of steps 3, 4, and 5.
+need more than a day on 2026-12-26 to 29. Step 5 was tried on 2026-12-29 and met no limit. What was seen is under each
+of them. Still open: in step 1, what needs the fan, how long a login lasts, leftover channels, and a long list of
+sessions; in step 6, the fan; and all of steps 3, 4, and 5, where step 5 needs a limit to test against.
 
 The steps below go from reads to writes, and each one depends only on
 the ones before it. Each step lists the assumptions it confirms (ids and sources in
@@ -288,8 +289,14 @@ target of 180 F in force, water under that, and the fan running.
 
 ## 5. What counts toward the call limit
 
-This step goes over the limit on purpose, so FireBoard refuses your network for a while. Nothing is lit, the Drive is
-off, and nothing may depend on this server or the app during it. Every `curl` here is uncounted by the server, so wait
+This step goes over the documented limit on purpose, so FireBoard may refuse your network for a while. Nothing is lit, the
+Drive is off, and nothing may depend on this server or the app during it.
+
+**Start with reads only**: run the loop below as `seq 1 20`, without the login and the write. If there is no 429, stop, and
+write that down: none of the items can be settled without one, and the login and the write would show nothing. That is what
+happened on 2026-12-29. Do not go on to look for the real limit, because the server keeps to the documented one either way.
+If there is a 429, wait 10 minutes and go on.
+ Every `curl` here is uncounted by the server, so wait
 10 minutes before using the server again.
 
 With `UUID` from step 1 and 10 quiet minutes behind you:
@@ -311,9 +318,23 @@ done
 
 Remove `auth.txt` when the step is done.
 
-- `F-LIMIT-ALL`: with nothing else calling, make 17 calls in 5 minutes, one of them a login and one a write. The 18th gets a 429. Refuted: the first 429 is call 19 or 20, so a login or a write is free, or there is none. Note which call it was. It is also refuted, the other way, when a 429 comes before call 18: then something else uses the limit, or the limit is lower.
-- `F-LIMIT-APP`: use the FireBoard app on the same network for 5 minutes, then make 17 calls. None of them gets a 429. Refuted: one does, so the app shares the limit, the default `FIREBOARD_CALL_BUDGET` is too high, and the README has to say so. Wait 10 minutes before this item, and run only the loop above, as `seq 1 17`.
+- `F-LIMIT-ALL`: with nothing else calling, make 17 calls in 5 minutes, one of them a login and one a write. The 18th gets a 429. Refuted: the first 429 is call 19 or 20, so a login or a write is free. Not settled: there is none. Note which call it was. It is also refuted, the other way, when a 429 comes before call 18: then something else uses the limit, or the limit is lower.
+- `F-LIMIT-APP`: use the FireBoard app on the same network for 5 minutes, then make 17 calls. None of them gets a 429. Refuted: one does, so the app shares the limit, the default `FIREBOARD_CALL_BUDGET` is too high, and the README has to say so. Not settled: there is no 429 without the app either, by call 20. Turn off a VPN on the phone and keep it on the WiFi, or its calls come from another address. Wait 10 minutes before this item, and run only the loop above, as `seq 1 17`.
 - `F-BLOCK`: after a 429, make one call each minute, and note when one is accepted. Repeat with no calls for 5 minutes, and compare. Confirmed: with a call each minute the 429s go on longer than with silence. Refuted: a call is accepted at about the same time either way; write down both times.
+
+### Step 5 results
+
+**2026-12-29**, reads only. A person used the app for 4 minutes, over 20 screens, on the same WiFi with the phone's VPN off.
+Then `devices.json` was read 20 times in 3 seconds with `curl`, and once more 16 seconds later.
+
+| Assumption | Outcome | What was seen |
+| --- | --- | --- |
+| `F-LIMIT-ALL` | not settled | All 21 reads got 200, where the documentation allows 17. No login or write was sent |
+| `F-LIMIT-APP` | not settled | No 429 and no error in the app. With no limit met, that says nothing about sharing one |
+| `F-BLOCK` | not settled | There was no 429 to try it with |
+
+**Found**: the limit is not strictly held at 17 calls in 5 minutes, or not for such a burst. What the real one is was not looked
+for. The answers had no `Retry-After` and no header about a rate limit. The server still keeps to the documented 17.
 
 ## 6. Bluetooth
 

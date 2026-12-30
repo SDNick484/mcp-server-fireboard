@@ -122,8 +122,10 @@ With `drive=1` the chart then has no extra series.
 **Found**: with points that far apart, the server gave no finish time after 12 to 16 hours and no rate after 20, unless
 `track` ran, and a comparison missed two moments out of three. Fixed, and seen to work on the device 23 hours in.
 
-**Found, not fixed**: without `track`, a cook that went over the rollover counts its time from the rollover, because only
-the live session's chart is fetched. `list_cooks` and `get_cook_history` have the real start.
+**Found**: without `track`, a cook that went over the rollover counted its time from the rollover, because only the live
+session's chart was fetched. Fixed: `get_cook` fetches the charts of the sessions before too, once. The fix is tested on
+the simulator, and has not been seen on the device yet: with an empty config directory, no `track`, and a session list with
+a rollover in it, `get_cook` has to show the same start as `list_cooks`.
 
 **2026-12-28**, the same device, still on, with one dump and one `list_cooks`, both reads.
 

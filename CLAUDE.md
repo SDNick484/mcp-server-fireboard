@@ -33,6 +33,7 @@ One bullet per file or area, so a task adds its own line and touches no other.
 - `src/fireboard_mcp/targets.py`: `current_cook` (by readings; "cook active" is its `active`) and when a kept target binds or ends
 - `src/fireboard_mcp/reads.py`: what tools share: `current`, `history`, the envelope, name lookup for reads and for
   writes, the pit probe, units, and `counting()`, which every tool wraps its work in
+- `src/fireboard_mcp/earlier.py`: `fill`: the live cook's part in sessions that FireBoard has ended, one chart call for each, once; `tests/test_earlier.py`
 - `src/fireboard_mcp/doctor.py`: `check`, `doctor`, and `doctor --dump`: its allow-list (`DUMPS`) says which values stay in a
   dump, by path, and `Scrubber` replaces the rest
 - `src/fireboard_mcp/cooks.py`: past cooks: sessions joined into cooks, their charts (fetched once and kept when

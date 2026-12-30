@@ -91,6 +91,8 @@ class Tally:
 
     spent: list[Spent] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    partial: set[str] = field(default_factory=set)  # devices whose history lacks a part that FireBoard may have
+    earlier: int = 0  # charts of ended sessions that earlier.py asked for
 
     @property
     def calls(self) -> int:
@@ -394,6 +396,7 @@ async def history(device_key: str, since: datetime) -> dict[int, Points]:
             await note_error(source.store, e)
             if not have:
                 raise
+            tally.partial.add(device_key)
             tally.note(f"The live chart could not be fetched, so history may have gaps. {e}")
         else:
             if notes is not None:
@@ -478,10 +481,15 @@ async def _top_up(
     return await _shared((id(source), "chart", device_key), flight)
 
 
+def sessions_of(device: Device, found: Iterable[Session]) -> list[Session]:
+    """The sessions that name this device."""
+    refs = {device.uuid.lower()} | ({str(device.numeric_id)} if device.numeric_id is not None else set())
+    return [s for s in found if any(ref.lower() in refs for ref in s.device_refs)]
+
+
 async def _live_session(source: CloudSource, device: Device) -> Session | None:
     def live(found: Sequence[Session]) -> Session | None:
-        refs = {device.uuid.lower()} | ({str(device.numeric_id)} if device.numeric_id is not None else set())
-        mine = [s for s in found if s.ended is None and any(ref.lower() in refs for ref in s.device_refs)]
+        mine = [s for s in sessions_of(device, found) if s.ended is None]
         return max(mine, key=lambda s: s.started, default=None)
 
     stored = await _stored(source.store.sessions)
@@ -492,8 +500,13 @@ async def _live_session(source: CloudSource, device: Device) -> Session | None:
     return live((await sessions(max_age_s=SESSIONS_RETRY_S))[0])
 
 
-def _save_chart(store: Store, devices: Sequence[Device], series: Sequence[Series], asked: str) -> tuple[str, ...]:
-    """Add a chart's points to the history of every device in it that is known."""
+def _save_chart(
+    store: Store, devices: Sequence[Device], series: Sequence[Series], asked: str, *, live: bool = True
+) -> tuple[str, ...]:
+    """Add a chart's points to the history of every device in it that is known.
+
+    ``live=False`` is for an ended session's chart, which must not put off the next fetch of the live one.
+    """
     by_key = {d.key: d for d in devices}
     unmatched = 0
     seen = {asked}
@@ -512,7 +525,7 @@ def _save_chart(store: Store, devices: Sequence[Device], series: Sequence[Series
             unmatched += device.key == asked
             continue
         store.add_readings(device.key, channel, one.points, "chart")
-    for key in seen:
+    for key in seen if live else ():
         store.note_poll("chart", key)
     if not unmatched:
         return ()

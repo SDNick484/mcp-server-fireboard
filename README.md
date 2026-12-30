@@ -156,7 +156,7 @@ profile's channel, else a probe whose label holds pit, grill, ambient, smoker, e
 | Tool | What it does | FireBoard calls |
 | --- | --- | --- |
 | `fireboard_get_status` | Says what is set up and how the devices are now: probes, Drive, battery, and the call budget | 0 with `track`, else at most 1 |
-| `fireboard_get_cook` | The live cook: each probe's temperature, target, rate, stall, and finish range, and whether the pit is holding | 0 with `track`, else up to 3, and 1 for each other device that is cooking |
+| `fireboard_get_cook` | The live cook: each probe's temperature, target, rate, stall, and finish range, and whether the pit is holding | 0 with `track`, else up to 3, and 1 for each other device that is cooking. For a cook of over a day, or with a break, also 1 for each earlier session, once, at most 3 in one answer |
 | `fireboard_set_probe_target` | Keeps a probe's target here for finish times; FireBoard's own alerts are unchanged | 0, or 1 when the device list is over a day old |
 | `fireboard_list_cooks` | Lists past and live cooks, newest first, with FireBoard's 24 hour sessions joined into one | 0 to 2 |
 | `fireboard_get_cook_history` | One cook's statistics, pit stability, and thinned series, alone or beside another cook at the same elapsed time | 1 for each day of cooking not yet saved, and 1 when the list is old |
@@ -281,8 +281,9 @@ directory. Status and the live cook then normally cost no FireBoard calls, and t
 
 It fetches the device list every minute, or every 5 minutes while no device is reporting, and the list of sessions
 every 10 minutes. It asks for a Drive's own log only when the copy in the device list is old. After a restart it fills
-the gap from the live session's chart. It stays inside its share of the call budget, and a second `track` started by
-mistake costs nothing more. It keeps 7 days of readings.
+the gap from the live session's chart, and only from that one: started over a day into a cook, it does not know the days
+before until someone asks for the live cook once. It stays inside its share of the call budget, and a second `track`
+started by mistake costs nothing more. It keeps 7 days of readings.
 
 It keeps running through outages, refused calls, and a refused token, and logs each of those when it begins and when it
 ends. Without a token it waits: run `login` as the same user, and it goes on by itself within a minute. Ctrl-C or
@@ -455,7 +456,7 @@ Start with `fireboard_get_status` (or `call get_status`), which answers even whe
 | `stale` is true | The device is off or offline, or no probe is plugged in. `stale_reason` says why |
 | No rate or finish time | Trends need 10 minutes of unbroken readings, and a finish time needs a target. Run `track`; the result gives the reason |
 | The rate is slow to change on a long cook | Without `track`, history comes from FireBoard's chart, which has a point only every 5 minutes after a day. Run `track` from the start |
-| The cook's elapsed time starts again after a day | FireBoard starts a new session after 24 hours, and without `track` the live cook knows only that one. `list_cooks` has the whole cook |
+| The cook's elapsed time starts again after a day | FireBoard starts a new session after 24 hours, and the one before could not be fetched yet. `get_cook` says so in a note, with when to ask again. `list_cooks` has the whole cook |
 | The pit probe is not known | Add a [cooker profile](#cooker-profiles), or label the probe Pit in the FireBoard app |
 | `writes_disabled` | Set `FIREBOARD_ALLOW_WRITES=1`, after reading [The Drive tools](#the-drive-tools) |
 | `no_cooker_profile` or `unknown_cooker` | Fix `config.json`; `get_status` lists the profiles it loaded and what is wrong with the others |

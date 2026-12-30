@@ -28,7 +28,7 @@
 - The first run on a real device, a FireBoard 2 Drive with no fan: the device list, the battery, and the chart of a live session are as assumed (`F-DEVICES`, `F-BATTERY`, `F-CHART`, and `F-CHART-LIVE`). Partly seen: `F-SESSIONS`, `F-ALERT`, `F-TOKEN`, and `F-DRIVE-EMPTY`. The call limit and everything the Drive fan does are still untried.
 - Known gap, found in that run: while a FireBoard is off, its alerts have no unit, so a past cook has no target from one.
 - Fixed, found in that run: a cook over about 12 hours lost its finish time, its rate, and its comparison unless `track` ran, because FireBoard thins the chart of a long session to a point every few minutes. The simulator does the same now, and rolls a session over as the device did.
-- Known gap, found in that run: without `track`, a live cook over 24 hours counts its elapsed time from FireBoard's new session.
+- Fixed, found in that run: without `track`, a live cook over 24 hours counted its elapsed time from FireBoard's new session. `fireboard_get_cook` now also fetches the charts of the sessions before, each once and at most 3 in one answer, and a note says when a part is still missing. A probe target is no longer dropped while a part is missing.
 - Fixed, found a day later: a pause of up to 20 minutes between two sessions is a rollover, and no longer only 10. A real FireBoard paused for 9 minutes and 11 seconds, and a little more would have split the cook in two.
 - `F-SESSIONS` is now verified on that device, over three rollovers. Whether a long list of sessions comes in pages is its own assumption, `F-SESSIONS-ALL`, still unchecked.
 - `F-ALERT` is now verified on that device: an alert goes off in the unit that the device is set to, in Fahrenheit and in Celsius.

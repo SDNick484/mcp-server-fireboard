@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 from typing_extensions import TypedDict
 
-from .. import analysis, food_safety, live, reads, targets
+from .. import analysis, earlier, food_safety, live, reads, targets
 from ..app import get_settings, get_source, mcp
 from ..errors import FireBoardError
 from ..models import Channel, Device, Drive, Points, Snapshot
@@ -222,20 +222,26 @@ _DROPPED: dict[targets.Fate, str] = {
 }
 
 
-async def _device(device: Device, snapshot: Snapshot, freshness: reads.Freshness) -> DeviceCook:
+async def _device(device: Device, snapshot: Snapshot, freshness: reads.Freshness, call: reads.Tally) -> DeviceCook:
     store = get_source().store
     now = freshness.now.timestamp()
     drive: Drive | None = await reads.drive_state(device, snapshot.fetched_at)
     pit = reads.pit_probe(device, snapshot.devices, get_settings().cookers, drive)
     unit = reads.device_unit(device, drive)
-    # The whole of what is kept, to find where the cook began; only the live chart can add to it.
-    points = await reads.history(device.key, utc(now - KEEP_HISTORY_S))
+    # The whole of what is kept, to find where the cook began. The live chart can add to it, and so can the charts of
+    # the sessions before, because FireBoard starts a new one after a day.
+    since = utc(now - KEEP_HISTORY_S)
+    points = await reads.history(device.key, since)
+    points = await earlier.fill(device, points, since, lambda have: live.cook_of(device, pit, have, now))
     newest = await _blocking(lambda: store.newest_reading(device.key))
     cook = live.cook_of(device, pit, points, now)
     of_cook = live.points_of(cook, points, now)
 
     stamp = None if newest is None else newest.timestamp()
-    ended = await _blocking(lambda: targets.settle(store, device.key, cook, stamp, now))
+    # With a part missing, the cook may look like a new one, and that must not end the targets of the old one.
+    ended = []
+    if device.key not in call.partial:
+        ended = await _blocking(lambda: targets.settle(store, device.key, cook, stamp, now))
     local = {t.channel: t for t in await _blocking(lambda: store.targets(device.key))}
 
     labels = {c.number: c.label for c in device.channels}
@@ -326,15 +332,17 @@ async def fireboard_get_cook(
 
     Temperatures are in each device's unit, stated as unit; rates are degrees per hour. data_age_seconds is the
     age of the newest reading: say so when stale is true. An eta with no times has a reason: give it, and do not
-    guess. It costs no FireBoard API call while track runs, else up to 3 (devices, sessions, and the live chart),
-    and one more chart call for each other device that is cooking.
+    guess. It costs no FireBoard API call while track runs and has seen the whole cook, else up to 3 (devices,
+    sessions, and the live chart), and one more chart call for each other device that is cooking. FireBoard starts a
+    new session after a day or a break: each earlier one of a cook costs one more call, once, and at most 3 of them
+    in one answer. A note says when the cook may have begun earlier than shown.
     """
     with reads.counting() as call:
         snapshot, freshness = await reads.current()
         found = reads.find_devices(snapshot.devices, device)
         freshness = freshness.for_devices(d.key for d in found)
         try:
-            devices = [await _device(d, snapshot, freshness) for d in found]
+            devices = [await _device(d, snapshot, freshness, call) for d in found]
         except StateUnavailable as e:  # history is read by reads.py, which lets this through
             raise FireBoardError("state_unavailable", "The state file cannot be read or written.") from e
         devices.sort(key=lambda d: d["cook"] is None or d["cook"]["state"] != "active")

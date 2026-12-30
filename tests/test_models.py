@@ -20,6 +20,8 @@ INTERFACE = {
     models.Cook: "title device_key started ended sessions",
     models.Series: "device_key label channel kind points unit",
     models.KeptAlert: "label channel value_f unit_from",
+    models.Note: "text at channel cut",
+    models.SessionNotes: "fetched_at notes left_out unreadable",
     Cooker: "name type channel device minimum_f maximum_f max_increase_f max_fan_percent advice",
 }
 

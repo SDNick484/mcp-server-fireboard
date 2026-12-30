@@ -17,5 +17,6 @@ more. No Drive log with anything in it has been seen on hardware. Nothing is cop
 | `drivelog_empty.json` | the `{}` Drive log |
 | `drivelog_int_mode.json` | a mode as an integer, and output above 1 |
 | `drivelog_string_mode.json` | a mode as a string |
+| `session_notes.json` | one session's detail, with a note |
 | `sessions_numeric_ids.json` | sessions that name devices by number |
 | `sessions_uuids.json` | sessions that name devices by UUID |

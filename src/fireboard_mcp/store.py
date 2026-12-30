@@ -32,7 +32,7 @@ from typing import Any, Literal
 from pydantic import TypeAdapter, ValidationError
 
 from .errors import FireBoardError
-from .models import Cook, Device, Drive, KeptAlert, Points, Reading, Series, Session, Snapshot
+from .models import Cook, Device, Drive, KeptAlert, Points, Reading, Series, Session, SessionNotes, Snapshot
 
 log = logging.getLogger(__name__)
 
@@ -121,6 +121,8 @@ class FinishedCook:
     series: tuple[Series, ...]  # thinned
     statistics: Mapping[str, Any]  # what was worked out from the whole chart before it was thinned
     alerts: tuple[KeptAlert, ...] = ()  # none in a cook that an earlier version kept
+    # One for each session, None where it has not been fetched; empty before any was, as an earlier version left it.
+    notes: tuple[SessionNotes | None, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -550,6 +552,16 @@ class Store:
                     _json(_COOK, finished),
                 ),
             )
+
+    def save_notes(self, device_key: str, started: datetime, notes: tuple[SessionNotes | None, ...]) -> None:
+        """Put these notes with a kept cook. Without one, nothing happens."""
+        where = (device_key, _seconds(started))
+        with self.write() as db:
+            row = db.execute("SELECT data FROM cooks WHERE device_key = ? AND started = ?", where).fetchone()
+            found = None if row is None else _load(_COOK, row[0], "cook")
+            if found is not None:
+                data = _json(_COOK, replace(found, notes=notes))
+                db.execute("UPDATE cooks SET data = ? WHERE device_key = ? AND started = ?", (data, *where))
 
     def cook(self, device_key: str, started: datetime) -> FinishedCook | None:
         with self.read() as db:

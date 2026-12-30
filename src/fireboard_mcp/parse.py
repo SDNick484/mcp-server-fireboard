@@ -20,11 +20,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from .config import MAX_CHANNEL
-from .models import Channel, Device, Drive, Reading, Series, Session
+from .models import Channel, Device, Drive, Note, Reading, Series, Session
 
 Unit = Literal["F", "C"]
 
 _TEXT_MAX = 80
+NOTE_MAX = 500  # characters of one note
 _FUTURE = timedelta(minutes=2)  # a reading dated further ahead than this is unknown
 _DEGREES = (-460.0, 3000.0)  # outside this it is not a temperature, in either unit
 _EPOCH = (946_684_800.0, 4_102_444_800.0)  # 2000 to 2100: what a chart time may be
@@ -93,8 +94,12 @@ def _text(value: Any) -> str:
     """A title or label: control and format characters removed, cut at 80. Anything but a string is empty."""
     if not isinstance(value, str):
         return ""
-    kept = "".join(c for c in value if unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Zl", "Zp"))
-    return kept.strip()[:_TEXT_MAX].rstrip()
+    return _printable(value).strip()[:_TEXT_MAX].rstrip()
+
+
+def _printable(value: str) -> str:
+    """Without control and format characters."""
+    return "".join(c for c in value if unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Zl", "Zp"))
 
 
 def _time(value: Any) -> datetime | None:
@@ -438,3 +443,50 @@ def _points(times: list[Any], values: list[Any], kind: str, unit: Unit | None) -
     elif unit == "C":
         points = [(when, value * 9 / 5 + 32) for when, value in points]
     return tuple(points)
+
+
+# --- the notes of a session -------------------------------------------------------------------
+
+
+def parse_notes(raw: Any, *, device_key_wanted: str | None) -> tuple[tuple[Note, ...], tuple[str, ...]]:
+    """The ``notes`` of ``sessions/{id}.json``, oldest first, and those with no time last.
+
+    Only the notes of the wanted device, or that name none; None wants every one. A note's UUID, its device, and its
+    session are not kept.
+    """
+    # ASSUMPTION F-NOTES: a list of objects with note_text, note_time or created, channel, and device, a UUID.
+    notes: list[Note] = []
+    problems: list[str] = []
+    for position, record in enumerate(_list(raw.get("notes") if isinstance(raw, dict) else None), 1):
+        where = f"note {position}"
+        if not isinstance(record, dict):
+            problems.append(f"{where} was dropped: it is not an object")
+            continue
+        device = record.get("device")
+        if device_key_wanted is not None and device not in (None, ""):
+            if not isinstance(device, str) or not _UUID_SHAPE.fullmatch(device):
+                problems.append(f"{where} was dropped: its device cannot be read")
+                continue
+            if device_key(device) != device_key_wanted:
+                continue
+        text, cut = _note_text(record.get("note_text"))
+        if not text:
+            problems.append(f"{where} was dropped: it has no text")
+            continue
+        at = _time(record.get("note_time")) or _time(record.get("created"))
+        notes.append(Note(text, at, _channel_number(record.get("channel")), cut))
+    notes.sort(key=note_order)
+    return tuple(notes), tuple(problems)
+
+
+def note_order(note: Note) -> tuple[bool, float]:
+    return note.at is None, 0.0 if note.at is None else note.at.timestamp()
+
+
+def _note_text(value: Any) -> tuple[str, bool]:
+    """One line, without control characters, cut at ``NOTE_MAX``; and whether it was cut."""
+    if not isinstance(value, str):
+        return "", False
+    head = value[: 4 * NOTE_MAX]
+    text = _printable(" ".join(head.split())).strip()
+    return text[:NOTE_MAX].rstrip(), len(text) > NOTE_MAX or len(value) > len(head)

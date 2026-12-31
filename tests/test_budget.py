@@ -501,7 +501,9 @@ async def test_a_file_locked_for_too_long_stops_everything_but_off(path, clock):
 async def test_off_does_not_wait_for_a_disk_that_hangs(budget, monkeypatch):
     hanging = threading.Event()
     monkeypatch.setattr(budget_module, "OFF_LEDGER_S", 0.05)
-    monkeypatch.setattr(budget, "_spend", lambda kind: hanging.wait(10))
+    spend = budget._spend
+    # When the disk answers after all, the late call is a real one, and it is given back.
+    monkeypatch.setattr(budget, "_spend", lambda kind: hanging.wait(10) and spend(kind))
     try:
         assert not (await budget.spend("off")).counted
     finally:

@@ -80,6 +80,7 @@ line that the command printed about it.
 - `F-SESSIONS-ALL`: on an account with many sessions, 50 or more if there is one, compare the number of sessions in `sessions.json` with the app. Confirmed: none is missing, however old. Refuted: the oldest ones are missing, or the answer has a count or a link to more.
 - `F-CHART`: save one chart, check the field names, and see whether `channel_id` is the channel number. Save another from a session of a day, and see how far apart its points are.
 - `F-ALERT`: set an alert in the app, and find it and its unit on the channel in `devices.json`. Allow the app's notifications on the phone, make one new alert 2 degrees over what the probe reads, and warm the probe past it: the message says the temperature at which it went off. Do the same in Celsius, with the probe over the number in Fahrenheit all the time: 26 C will do in a cool room, and a hand warms the probe past it. Before another try, let the probe cool under the number, because an alert that went off is quiet for its repeat time while the probe stays over it.
+- `F-NOTES`: write a note in the app on a live session, then run `doctor --dump`, and compare the fields of `notes` in `session.json` with what `parse.py` reads. The dump shows the names and not your words. Then add a second note, edit the first, add one with a picture and one with no channel, and one after the session has ended, and ask `get_cook_history` after 10 minutes. Confirmed: every note is in the answer, oldest first, with its new words and its channel. Refuted: one is missing or garbled, or the answer says that a note is left out though it has words.
 - `F-BATTERY`: compare `last_battery_reading` with the battery level the app shows.
 - `F-DRIVE-NESTED`: with the Drive running, run `doctor --dump` three times, 6 minutes apart, into three directories. Each fetches `devices.json` and `drivelog.json` within seconds of each other, and keeps the distance between their times. Confirmed: in every dump the `created` in `last_drivelog` and the one in `drivelog.json` are within 20 seconds of each other, and `last_drivelog` is never missing. Refuted: they are further apart, or `last_drivelog` is missing while `drivelog.json` has a log.
 - `F-TOKEN`: write down the date of the login, and keep using that token. It is wrong if a call answers `auth_failed` when nobody changed the password, logged out everywhere, or logged in again. Note how many days it lasted, and whether a second `login` ends the first token.
@@ -154,6 +155,15 @@ again when the probe has been under its number.
 probe dipped to 24 and rose again, and the "30.1" came then.
 
 **Seen**: after the change to Celsius, the device's own `degreetype` was behind its channels again, for less than 5 minutes.
+
+**2026-12-30**, the same device, one note written in the app by its owner on the live session, and reads only.
+
+| Assumption | Outcome | What was seen |
+| --- | --- | --- |
+| `F-NOTES` | partly seen | The session's detail had the note, with its time and channel, and `sessions.json` did not. `get_cook_history` showed it with the right words, time, and channel, for a cook of 5 sessions. Several notes, an edited one, one with a picture, one without a channel, and one on a finished session were not tried |
+
+**Found, and fixed before it was merged**: a session without notes has no `notes` field at all. The first version took that for
+a damaged answer, and showed no note of the cook.
 
 ## 2. Unplugged probe, device off, and temperature units
 
@@ -451,3 +461,4 @@ changed with which probe, a few sample values with what the screen showed, and t
 | `F-BLE-LINK` | 6 |
 | `F-BLE-DRIVE` | 6 |
 | `F-ALERT-OFF` | 2 |
+| `F-NOTES` | 1 |

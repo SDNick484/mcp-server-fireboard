@@ -12,7 +12,16 @@ from typing import Any
 
 import pytest
 
-from fireboard_mcp.parse import device_key, parse_chart, parse_devices, parse_drivelog, parse_sessions
+from fireboard_mcp.models import Note
+from fireboard_mcp.parse import (
+    NOTE_MAX,
+    device_key,
+    parse_chart,
+    parse_devices,
+    parse_drivelog,
+    parse_notes,
+    parse_sessions,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 NOW = datetime(2026, 1, 2, 3, 5, 0, tzinfo=UTC)
@@ -485,3 +494,41 @@ def test_random_json_never_raises():
         parse_chart(raw, devices=found)
         parse_drivelog(raw, now=NOW)
         parse_drivelog(record(rng, 1), now=NOW)
+
+
+# --- notes ------------------------------------------------------------------------------------
+
+
+def test_a_note_keeps_its_text_time_and_channel_and_no_identifier():
+    (found,), problems = parse_notes(load("session_notes.json"), device_key_wanted=device_key(uuid(1)))
+    assert problems == ()
+    assert found == Note("Spritzed with cider vinegar.", datetime(2026, 1, 2, 3, tzinfo=UTC), 1, False)
+    assert parse_notes(load("session_notes.json"), device_key_wanted=device_key(uuid(2))) == ((), ())
+
+
+def test_bad_notes_are_dropped_one_by_one_and_the_rest_are_oldest_first():
+    records = [
+        {"note_text": "no time"},
+        {"note_text": "later", "note_time": None, "created": "2026-01-02T04:00:00Z"},
+        {"note_text": "earlier", "note_time": "2026-01-02T03:00:00Z", "channel": "x"},
+        {"note_text": "", "media": [{}]},
+        {"note_text": 5},
+        {"note_text": "whose?", "device": 101},
+        None,
+    ]
+    notes, problems = parse_notes({"notes": records}, device_key_wanted=device_key(uuid(1)))
+    assert [(n.text, n.channel) for n in notes] == [("earlier", None), ("later", None), ("no time", None)]
+    assert len(problems) == 4 and not any("whose" in line for line in problems)
+    assert parse_notes({"notes": records}, device_key_wanted=None)[0][-1].text == "whose?"
+
+
+@pytest.mark.parametrize("raw", [None, [], "notes", {"notes": None}, {"notes": {}}, {}])
+def test_no_payload_of_notes_raises(raw):
+    assert parse_notes(raw, device_key_wanted=None) == ((), ())
+
+
+def test_a_long_note_is_cut_and_says_so():
+    (long, short), _ = parse_notes(
+        {"notes": [{"note_text": "a" * (NOTE_MAX + 1)}, {"note_text": "b" * NOTE_MAX}]}, device_key_wanted=None
+    )
+    assert (len(long.text), long.cut, len(short.text), short.cut) == (NOTE_MAX, True, NOTE_MAX, False)

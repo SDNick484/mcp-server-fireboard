@@ -18,8 +18,8 @@ from typing import Protocol
 from .api import FireBoardClient, Spend
 from .budget import CallClass
 from .errors import FireBoardError
-from .models import Device, Drive, Series, Session, Snapshot
-from .parse import parse_chart, parse_devices, parse_drivelog, parse_sessions
+from .models import Device, Drive, Note, Series, Session, Snapshot
+from .parse import parse_chart, parse_devices, parse_drivelog, parse_notes, parse_sessions
 from .store import StateUnavailable, Store
 
 log = logging.getLogger(__name__)
@@ -135,6 +135,22 @@ class CloudSource:
             raise _bad("chart", problems)
         _log_problems("chart", problems)
         return series
+
+    async def notes(
+        self, session_id: int, kind: CallClass, *, device_key: str | None, spend: Spend | None = None
+    ) -> tuple[tuple[Note, ...], bool]:
+        """One session's notes, of this device or of none, and whether some could not be read. One call.
+
+        It is not saved here: the caller keeps it with its cook.
+        """
+        raw = await self.client.session(session_id, kind, spend=spend)
+        # ASSUMPTION F-NOTES: a session with no notes has no such field. Anything that is not this session is a failure,
+        # because it must not look like one with no notes.
+        if not isinstance(raw, dict) or raw.get("id") != session_id or not isinstance(raw.get("notes"), list | None):
+            raise _bad("session detail", ())
+        notes, problems = await asyncio.to_thread(parse_notes, raw, device_key_wanted=device_key)
+        _log_problems("session notes", problems)
+        return notes, bool(problems)
 
     async def _save(self, work: Callable[[], None]) -> None:
         try:

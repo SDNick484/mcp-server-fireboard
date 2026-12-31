@@ -94,7 +94,7 @@ def test_the_exact_set_of_allowed_calls():
         ("control channel", "POST", "/api/v1/devices/{uuid}/mq.json", "write"),
         ("device", "GET", "/api/v1/devices/{uuid}.json", "dump"),
         ("temps", "GET", "/api/v1/devices/{uuid}/temps.json", "dump"),
-        ("session", "GET", "/api/v1/sessions/{session}.json", "dump"),
+        ("session", "GET", "/api/v1/sessions/{session}.json", "read"),
     ]
 
 
@@ -107,6 +107,7 @@ async def test_every_method_sends_its_own_call_and_nothing_else(client, cloud, p
         "drivelog": lambda: client.drivelog(UUID, "read"),
         "sessions": lambda: client.sessions("read"),
         "chart": lambda: client.chart(7, "read"),
+        "session": lambda: client.session(7, "read"),
         "set_target": lambda: client.set_target(UUID, 225, spend=write(client)),
         "turn_off": lambda: client.turn_off(UUID),
         "set_control_channel": lambda: client.set_control_channel(UUID, 2, spend=write(client)),
@@ -130,6 +131,7 @@ async def test_every_method_sends_its_own_call_and_nothing_else(client, cloud, p
         (("GET", f"{device}/drivelog.json"), None),
         (("GET", "/api/v1/sessions.json"), None),
         (("GET", "/api/v1/sessions/7/chart.json"), None),
+        (("GET", "/api/v1/sessions/7.json"), None),
         (
             ("POST", f"{device}/mq.json"),
             {**control, "payload": {"request_type": "control", "t": "fan", "setpoint": "225"}},

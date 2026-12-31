@@ -290,7 +290,7 @@ class Simulator:
                 return [self._session(p) for p in reversed(self._pieces) if p.start <= self.elapsed]
             case ["sessions", name] if name.endswith(".json"):
                 _require(method, "GET", query)
-                return self._session(self._piece(name.removesuffix(".json")))
+                return self._detail(self._piece(name.removesuffix(".json")))
             case ["sessions", number, "chart.json"]:
                 if method != "GET":
                     raise _Refused(405, "Method not allowed.")
@@ -473,6 +473,31 @@ class Simulator:
             "end_time": self._iso(piece.end) if self.elapsed >= piece.closes else None,
             "device_ids": [piece.box.uuid],
         }
+
+    def _detail(self, piece: _Piece) -> dict[str, Any]:
+        """The session, and its notes, which the list of sessions does not have. With none, there is no such field."""
+        # ASSUMPTION F-NOTES: these names, and the UUIDs of the note and of the device.
+        same = [p for p in self._pieces if p.run is piece.run]
+        notes: list[dict[str, Any]] = []
+        for number, note in enumerate(piece.run.notes, 1):
+            at = piece.run.begin + note.at
+            # A note belongs to the session that was running when it was written, or the last one.
+            if at > self.elapsed or piece != ([p for p in same if p.start <= at] or same[:1])[-1]:
+                continue
+            notes.append(
+                {
+                    "note_text": note.text,
+                    "note_time": self._iso(at),
+                    "created": self._iso(at),
+                    "updated": None,
+                    "channel": note.channel,
+                    "media": [],
+                    "session_id": piece.id,
+                    "device": piece.box.uuid,
+                    "note_uuid": f"00000000-0000-0000-0000-{number:012d}",
+                }
+            )
+        return {**self._session(piece), **({"notes": notes} if notes else {})}
 
     def _chart(self, piece: _Piece, *, drive: bool) -> list[dict[str, Any]]:
         # ASSUMPTION F-CHART: one object for each channel, thinned over the session's whole length so far.

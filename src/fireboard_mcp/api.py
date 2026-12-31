@@ -76,7 +76,7 @@ OFF = Call("off", "POST", "/api/v1/devices/{uuid}/mq.json", "write")
 CONTROL_CHANNEL = Call("control channel", "POST", "/api/v1/devices/{uuid}/mq.json", "write")
 DEVICE = Call("device", "GET", "/api/v1/devices/{uuid}.json", "dump")
 TEMPS = Call("temps", "GET", "/api/v1/devices/{uuid}/temps.json", "dump")
-SESSION = Call("session", "GET", "/api/v1/sessions/{session}.json", "dump")
+SESSION = Call("session", "GET", "/api/v1/sessions/{session}.json", "read")  # for its notes
 
 ALLOWED: tuple[Call, ...] = (
     LOGIN,
@@ -294,6 +294,10 @@ class FireBoardClient:
     async def chart(self, session_id: int, kind: CallClass, *, drive: bool = False, spend: Spend | None = None) -> Any:
         """``drive`` adds the Drive's output."""
         return await self._read(CHART_DRIVE if drive else CHART, kind, spend, session=_session(session_id))
+
+    async def session(self, session_id: int, kind: CallClass, *, spend: Spend | None = None) -> Any:
+        """One session's detail, which holds its notes."""
+        return await self._read(SESSION, kind, spend, session=_session(session_id))
 
     # The rest of the documented GETs, for ``doctor --dump`` and nothing else.
 

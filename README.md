@@ -159,7 +159,7 @@ profile's channel, else a probe whose label holds pit, grill, ambient, smoker, e
 | `fireboard_get_cook` | The live cook: each probe's temperature, target, rate, stall, and finish range, and whether the pit is holding | 0 with `track`, else up to 3, and 1 for each other device that is cooking. For a cook of over a day, or with a break, also 1 for each earlier session, once, at most 3 in one answer |
 | `fireboard_set_probe_target` | Keeps a probe's target here for finish times; FireBoard's own alerts are unchanged | 0, or 1 when the device list is over a day old |
 | `fireboard_list_cooks` | Lists past and live cooks, newest first, with FireBoard's 24 hour sessions joined into one | 0 to 2 |
-| `fireboard_get_cook_history` | One cook's statistics, pit stability, and thinned series, alone or beside another cook at the same elapsed time | 1 for each day of cooking not yet saved, 1 when the list is old, and 1 when a chart was fetched and an alert's unit is not known |
+| `fireboard_get_cook_history` | One cook's statistics, pit stability, thinned series, and the notes written in the FireBoard app, alone or beside another cook at the same elapsed time | 1 for each day of cooking not yet saved, 1 when the list is old, and 1 when a chart was fetched and an alert's unit is not known. For notes, 1 more for each day of cooking, again when over 10 minutes old, until a day after the cook |
 | `fireboard_send_feedback` | Off unless `FIREBOARD_FEEDBACK=on`: saves a report about a flaw in these tools on this machine, and returns a prefilled issue link for the person to read and open | 0 |
 | `fireboard_set_drive_target` | Experimental: sets the pit target that the Drive holds, within the cooker profile's limits, and reads it back | 2 to 5 |
 | `fireboard_drive_off` | Experimental: tells the Drive fan to stop, and stops a target change that is running | 1, 1 to read it back, and 1 if no device list is stored |
@@ -569,6 +569,7 @@ each one is checked.
 | `F-BLE-LINK` | medium | simulator-only |
 | `F-BLE-DRIVE` | low | simulator-only |
 | `F-ALERT-OFF` | low | simulator-only |
+| `F-NOTES` | medium | simulator-only |
 
 ## MCP practices
 

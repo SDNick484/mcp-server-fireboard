@@ -164,7 +164,8 @@ def shape(value: Any, path: str = "") -> set[tuple[str, str]]:
 
 
 def fixture_shape(prefix: str) -> set[tuple[str, str]]:
-    return set().union(*(shape(payload(p.stem)) for p in FIXTURES.glob(f"{prefix}*.json")))
+    found = (payload(p.stem) for p in FIXTURES.glob(f"{prefix}*.json"))
+    return set().union(*(shape(x if prefix != "session_" else [x]) for x in found))
 
 
 def assert_shaped(sent: Any, known: set[tuple[str, str]]) -> None:
@@ -185,7 +186,7 @@ async def test_the_shapes_are_the_fixtures_shapes(cook):
     assert_shaped([{"latest_temps": temps}], known)
     sessions = fixture_shape("sessions_")
     assert_shaped(await get(sim, "/api/v1/sessions.json"), sessions)
-    assert_shaped([await get(sim, "/api/v1/sessions/1001.json")], sessions)
+    assert_shaped([await get(sim, "/api/v1/sessions/1001.json")], sessions | fixture_shape("session_"))
     assert_shaped(await get(sim, "/api/v1/sessions/1001/chart.json?drive=1"), fixture_shape("chart_"))
 
 

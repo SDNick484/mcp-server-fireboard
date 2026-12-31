@@ -34,3 +34,4 @@
 - `F-ALERT` is now verified on that device: an alert goes off in the unit that the device is set to, in Fahrenheit and in Celsius.
 - The call limit was tried on that device's account: 21 reads in 20 seconds were all answered, where FireBoard documents 17 calls in 5 minutes. The server keeps to the documented limit, and `F-LIMIT-ALL`, `F-LIMIT-APP`, and `F-BLOCK` stay unchecked.
 - A parser for one Bluetooth notification (`ble.parse_notification`). Nothing connects over Bluetooth yet.
+- `fireboard_get_cook_history` includes the notes written in the FireBoard app, for the cook and for the one compared with (`F-NOTES`, not confirmed on hardware). It costs one more call for each day of cooking, again when the kept copy is over 10 minutes old, until a day after the cook.

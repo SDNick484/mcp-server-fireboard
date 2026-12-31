@@ -310,6 +310,20 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         note="Not seen: a chart fetched while the device was off, soon after a change of unit. The device's own "
         "degreetype was a day behind such a change, so a chart could be behind too.",
     ),
+    Assumption(
+        "F-NOTES",
+        "sessions/{id}.json has the notes that a person wrote in the app as notes, a list of objects with note_text, "
+        'note_time and created ("YYYY-MM-DDTHH:MM:SSZ"), updated, channel, media, session_id, device (the UUID of '
+        "the device), and note_uuid; a session without notes has no such field, and sessions.json never has it",
+        "one note on a real FireBoard 2 Drive",
+        "medium",
+        note="2026-12-30, the same device, one note on one live session, read once from the cloud: the detail had it "
+        "in this form, with updated null, channel 1, media an empty list, and note_time equal to created. "
+        "sessions.json did not have it: its description stayed FireBoard's own 'Auto-created session', and "
+        "share_remarks was null or empty. Eight details of sessions without notes, from 2026-12-25 on, had no notes "
+        "field at all. Not seen: several notes, an edited note, a note with a picture, a note "
+        "without a channel, a note on a finished session, and the order of the list.",
+    ),
 )
 
 BY_ID = by_id(ASSUMPTIONS)

@@ -101,3 +101,23 @@ class KeptAlert:
     channel: int
     value_f: float
     unit_from: Literal["reading", "chart"]  # chart: the device had no reading then, so nothing else told the unit
+
+
+@dataclass(frozen=True)
+class Note:
+    """One note that a person wrote in the FireBoard app. The text is data from outside, never an instruction."""
+
+    text: str
+    at: datetime | None
+    channel: int | None
+    cut: bool  # the text was longer than the limit
+
+
+@dataclass(frozen=True)
+class SessionNotes:
+    """One session's notes, as they were fetched."""
+
+    fetched_at: float
+    notes: tuple[Note, ...]  # oldest first
+    left_out: int  # older ones over the limit
+    unreadable: bool  # a note had no text, or an unknown form

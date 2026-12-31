@@ -1,0 +1,23 @@
+{
+  "_source": "written by hand in the form that one note on a real FireBoard 2 Drive had on 2026-12-30; every value is made up",
+  "payload": {
+    "id": 1001,
+    "title": "Weekend Brisket",
+    "start_time": "2026-01-02T01:00:00Z",
+    "end_time": null,
+    "device_ids": ["00000000-0000-0000-0000-000000000001"],
+    "notes": [
+      {
+        "note_text": "Spritzed with cider vinegar.",
+        "note_time": "2026-01-02T03:00:00Z",
+        "created": "2026-01-02T03:00:00Z",
+        "updated": null,
+        "channel": 1,
+        "media": [],
+        "session_id": 1001,
+        "device": "00000000-0000-0000-0000-000000000001",
+        "note_uuid": "00000000-0000-0000-0000-000000000099"
+      }
+    ]
+  }
+}

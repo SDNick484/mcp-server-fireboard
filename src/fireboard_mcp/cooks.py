@@ -8,6 +8,10 @@ long cook can need more than the budget has. What could be fetched is then retur
 sessions already closed are remembered in this process so that asking again goes on from there, and nothing is
 stored until every session is in.
 
+A cook's notes are one more call for each session, made only when asked for, and kept with the stored cook. People
+write them after a cook too, so they are fetched again when the copy is over ``NOTES_AGE_S`` old, until it was fetched
+``NOTES_FINAL_S`` after the cook ended.
+
 The alerts that FireBoard has at that moment are kept with the chart. A device that is off gives no unit for its
 alerts, and the chart fetched along with them is the only thing that tells it. A chart from another time never does,
 because an alert's number stays when the unit changes: the wrong unit is worse than no target.
@@ -29,8 +33,8 @@ from typing import Literal
 
 from . import analysis, app, lookup, reads
 from .errors import FireBoardError
-from .models import Channel, Cook, Device, KeptAlert, Points, Series, Session
-from .parse import device_key
+from .models import Channel, Cook, Device, KeptAlert, Note, Points, Series, Session, SessionNotes
+from .parse import device_key, note_order
 from .source import CloudSource
 from .store import DAY_S, FinishedCook, StateUnavailable
 
@@ -44,6 +48,9 @@ TOGETHER_S = 60.0  # a chart and a device list fetched this close together are i
 PREVIOUS_FETCHES = 3  # how many unsaved cooks "previous" looks at in one request
 _PARTS_KEPT = 32
 _NAMES_SHOWN = 8
+NOTES_SHOWN = 20  # of one cook, the newest
+NOTES_AGE_S = 600.0  # a kept copy older than this is fetched again
+NOTES_FINAL_S = DAY_S  # unless it was fetched this long after the cook ended
 
 
 @dataclass(frozen=True)
@@ -374,6 +381,89 @@ async def load(one: Listed) -> Loaded:
             except StateUnavailable:
                 log.warning("cooks: a finished cook could not be saved")
         return Loaded(one, series, len(parts), saved, failure, alerts)
+
+
+# --- notes -------------------------------------------------------------------------------------------
+
+_notes: dict[tuple[str, str, int], SessionNotes] = {}
+
+
+@dataclass(frozen=True)
+class CookNotes:
+    """A cook's notes, oldest first."""
+
+    notes: tuple[Note, ...] | None  # None: there are none to show, and not every session's could be had
+    missing: bool = False  # some session's notes are not here
+    left_out: int = 0  # older ones over the limit
+    unreadable: bool = False
+    age_s: float | None = None  # of the oldest kept copy that stands in for a fetch that failed
+    failure: FireBoardError | None = None
+
+
+async def notes(one: Listed) -> CookNotes:
+    """The cook's notes: what is kept while it will do, else one call for each session. It never raises."""
+    async with _lock():
+        source = app.get_source()
+        cook = one.cook
+        kept = await asyncio.to_thread(_stored_cook, source, cook)
+        stored: tuple[SessionNotes | None, ...] = (None,) * len(cook.sessions)
+        if kept is not None and len(kept.notes) == len(cook.sessions):
+            stored = kept.notes
+        # A device that is gone and was named by number cannot be told from the UUID that a note names.
+        any_device = one.device is None and one.device_refs <= 1
+        any_device &= all(ref.isdigit() for s in cook.sessions for ref in s.device_refs)
+        wanted = None if any_device else cook.device_key
+
+        slots: list[SessionNotes | None] = []
+        failure: FireBoardError | None = None
+        ages: list[float] = []
+        for session, old in zip(cook.sessions, stored, strict=True):
+            key = (str(source.store.path), cook.device_key, session.id)
+            now = source.client.now().timestamp()
+            found = max((n for n in (_notes.get(key), old) if n is not None), key=lambda n: n.fetched_at, default=None)
+            settled = (
+                found is not None
+                and cook.ended is not None
+                and found.fetched_at - cook.ended.timestamp() >= NOTES_FINAL_S
+            )
+            if not settled and (found is None or not 0 <= now - found.fetched_at <= NOTES_AGE_S):
+                if failure is None:
+                    try:
+                        read, unreadable = await source.notes(
+                            session.id, "read", device_key=wanted, spend=reads.spend_for(source)
+                        )
+                    except FireBoardError as e:
+                        await reads.note_error(source.store, e)
+                        failure = e
+                    else:
+                        left_out = max(0, len(read) - NOTES_SHOWN)
+                        found = SessionNotes(now, read[left_out:], left_out, unreadable)
+                        _notes.pop(key, None)
+                        _notes[key] = found
+                        while len(_notes) > _PARTS_KEPT:
+                            del _notes[next(iter(_notes))]
+                if failure is not None and found is not None:
+                    ages.append(now - found.fetched_at)
+            slots.append(found)
+
+        if kept is not None and tuple(slots) != stored:
+            try:
+                await asyncio.to_thread(source.store.save_notes, cook.device_key, cook.started, tuple(slots))
+            except StateUnavailable:
+                log.warning("cooks: a cook's notes could not be saved")
+
+    have = [n for n in slots if n is not None]
+    together = sorted((note for n in have for note in n.notes), key=note_order)
+    over = max(0, len(together) - NOTES_SHOWN)
+    missing = len(have) < len(slots)
+    return CookNotes(
+        None if missing and not together else tuple(together[over:]),
+        missing,
+        over + sum(n.left_out for n in have),
+        any(n.unreadable for n in have),
+        max(ages, default=None),
+        failure,
+    )
 
 
 # --- which series is which --------------------------------------------------------------------------

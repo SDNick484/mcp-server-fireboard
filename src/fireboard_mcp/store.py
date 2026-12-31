@@ -54,7 +54,8 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
         # budget.py: one row for each call. A row with a reservation has not been spent yet.
         "CREATE TABLE calls (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, at REAL NOT NULL,"
         " reservation TEXT, in_block INTEGER NOT NULL DEFAULT 0)",
-        # Single values: the block (budget.py), the time of each kind of poll, and the tracker's last sign of life.
+        # Single values: the block (budget.py), the time of each kind of poll, the tracker's last sign of life, and
+        # the latest Bluetooth readings.
         "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID",
         # The latest answer of each list FireBoard gives: 'devices' and 'sessions'.
         "CREATE TABLE snapshot (name TEXT PRIMARY KEY, at REAL NOT NULL, data TEXT NOT NULL)",
@@ -160,6 +161,7 @@ _SESSIONS = TypeAdapter(tuple[Session, ...])
 _DRIVE = TypeAdapter(Drive)
 _COOK = TypeAdapter(FinishedCook)
 _CHANGE = TypeAdapter(DriveChange)
+_BLUETOOTH = TypeAdapter(dict[str, dict[int, Reading]])
 
 
 def _json(adapter: TypeAdapter[Any], value: Any) -> str:
@@ -344,6 +346,21 @@ class Store:
         """Seconds between ``track``'s fetches of the device list, as it last said."""
         with self.read() as db:
             return read_number(db, "tracker.every")
+
+    # --- Bluetooth ----------------------------------------------------------------------------
+
+    def save_bluetooth(self, readings: Mapping[str, Mapping[int, Reading]]) -> None:
+        """The latest reading over Bluetooth of each device's channels, in place of what was there.
+
+        It is one value, apart from the snapshot and the history, so that nothing that polls, counts calls, works out
+        a cook, or controls the Drive can take one for FireBoard's word.
+        """
+        self.set_meta("bluetooth", _json(_BLUETOOTH, readings))
+
+    def bluetooth(self) -> dict[str, dict[int, Reading]]:
+        """By device key and channel. Judge each by its age: nothing removes one that got old."""
+        text = self.get_meta("bluetooth")
+        return {} if text is None else _load(_BLUETOOTH, text, "Bluetooth reading") or {}
 
     # --- when each kind of poll was last made ---------------------------------------------------
 

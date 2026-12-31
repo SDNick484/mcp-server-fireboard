@@ -43,6 +43,12 @@ One bullet per file or area, so a task adds its own line and touches no other.
   move a virtual clock by what `step` returns
 - `src/fireboard_mcp/ha.py`: Home Assistant over MQTT, the `Listener` that `track.run` starts when a broker is set. Publish
   only: no subscription and no command topic. Its docstring has the topics and when an old one is cleared
+- `src/fireboard_mcp/link.py`: what the long-lived connections share: the broker client, `again` (a growing wait), and `Troubles`
+- `src/fireboard_mcp/ble.py`: one Bluetooth reading to and from its message, and the MQTT topic. Pure
+- `src/fireboard_mcp/ble_host.py`: the `ble` command: device to broker, read only. `Connection` is all it may do with a device.
+  `bleak` is loaded only in `prepare`. Tests use a fake device: never run it on a radio
+- `src/fireboard_mcp/ble_merge.py`: `track`'s one subscription, off by default. Its docstring has what a false message can reach.
+  Its readings are only shown, through `reads.freshest`; `drive.py`, polling, and trends never use them (`tests/test_ble_source.py`)
 - `src/fireboard_mcp/live.py`: the live cook's rules that `toolsets/cook.py` and `ha.py` share: target, finish, problems
 - `src/fireboard_mcp/sim/broker.py`: a small MQTT broker for tests. `tests/test_ha.py` runs on it, and on real mosquitto with
   `MQTT_TEST_BROKER=mosquitto`, as CI's `mqtt-mosquitto` job does

@@ -25,7 +25,7 @@ from collections.abc import Awaitable, Callable, Hashable, Iterable, Iterator, M
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import pairwise
 from typing import Literal, cast
 
@@ -48,6 +48,13 @@ Unit = Literal["F", "C"]
 SourceName = Literal["track", "cloud", "cache"]
 PitRule = Literal["drive_control_channel", "cooker_profile", "label"]
 
+# A Bluetooth reading older than this counts for nothing, as FireBoard leaves out its own at that age. A probe that is
+# plugged in sends one every 5 seconds, and an unplugged one is silent, so nothing else tells the two apart.
+BLUETOOTH_S = timedelta(seconds=60)
+BLUETOOTH_NOTE = (
+    "A probe whose source is bluetooth was read near the FireBoard, not through its cloud. Its own age is given; the "
+    "answer's data age, whether a device is online, trends, finish times, and problems go by the cloud's readings only."
+)
 MAX_AGE_S = 90.0  # a stored device list younger than this needs no call
 SESSIONS_MAX_AGE_S = 600.0
 SESSIONS_RETRY_S = 90.0  # a list this young with no live session is not asked for again
@@ -712,6 +719,26 @@ def pit_probe(
         return None
     best = next((c for c in labeled if c.reading is not None), labeled[0])
     return PitProbe(best.number, "label")
+
+
+# --- Bluetooth beside the cloud ------------------------------------------------------------------
+
+
+async def bluetooth(device_key: str) -> Mapping[int, Reading]:
+    """What ``track`` merged for this device (``ble_merge.py``), by channel. Only for showing: see ``freshest``."""
+    return (await _stored(app.get_source().store.bluetooth) or {}).get(device_key, {})
+
+
+def freshest(cloud: Reading | None, near: Reading | None, now: datetime) -> Reading | None:
+    """The reading to show for one probe: the newer of the cloud's and Bluetooth's, whole, with its own unit and source.
+
+    A Bluetooth reading over a minute old, or from after now, is as good as none, so a Bluetooth source that went quiet
+    leaves the cloud's answer as it is, also when that is no reading. For showing only: what is worked out from readings
+    uses the cloud's, and ``drive.py`` never calls this.
+    """
+    if near is None or not timedelta(seconds=-5) <= now - near.observed_at <= BLUETOOTH_S:  # 5: two looks at the clock
+        return cloud
+    return near if cloud is None or near.observed_at > cloud.observed_at else cloud
 
 
 # --- units and readings --------------------------------------------------------------------------

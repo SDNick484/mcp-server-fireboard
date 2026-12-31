@@ -3,12 +3,15 @@
     <prefix>/_tracker/status              retained  online | offline: this process, and the MQTT last will
     <prefix>/<key>/device/state                     JSON: online, battery, cook_active, data_stale, pit problems
     <prefix>/<key>/drive/state                      JSON: output, setpoint, mode, lid_paused
-    <prefix>/<key>/probe/<channel>/state            JSON: temperature, target, rate, eta_earliest, eta_latest, stalled
+    <prefix>/<key>/probe/<channel>/state            JSON: temperature, source, target, rate, eta_earliest, eta_latest,
+                                                          stalled
     <prefix>/<key>/<one of those>/availability      retained  online | offline
     <discovery prefix>/<component>/fireboard_<key>/<entity>/config    retained
 
 **It only publishes.** Nothing here subscribes, no config names a command topic, and it has no way to call FireBoard:
-it is given the state file and what ``track`` hears, and nothing else. A topic holds the device's key and a channel
+it is given the state file and what ``track`` hears, and nothing else. The one subscription that ``track`` can have is
+in ``ble_merge.py``, on a connection of its own and off by default: Bluetooth readings, which it never takes for a
+command. A probe's temperature may be one of those; its ``source`` says so. A topic holds the device's key and a channel
 number. FireBoard's titles and labels are data, and appear only as the names of devices and entities.
 
 **Two tasks, beside the polling and never in its way.** The ``Listener`` methods note what they are told and return.
@@ -33,22 +36,19 @@ import asyncio
 import contextlib
 import json
 import logging
-import secrets
-import ssl
 from collections import deque
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlsplit
 
 import aiomqtt
 
-from . import __version__, live, reads
+from . import __version__, link, live, reads
 from .analysis import FAN_GAP_S
 from .config import Settings
 from .errors import FireBoardError
+from .link import ANSWER_S, LEAVE_S, RETRY_S
 from .models import Channel, Device, Drive, Points, Snapshot
 from .source import REPORTING
 from .store import KEEP_HISTORY_S, DiscoveryTopic, StateUnavailable, Store, utc
@@ -56,22 +56,14 @@ from .targets import CurrentCook, fate
 from .tasks import stop_task
 
 log = logging.getLogger(__name__)
-# The library's own lines are left out: each kind of trouble is logged here once, when it begins and when it ends.
-_wire = logging.getLogger(f"{__name__}.wire")
-_wire.setLevel(logging.CRITICAL)
 
 EVERY_S = 60.0  # everything is worked out and sent again this often
 SETTLE_S = 10.0  # and this soon after a new config: Home Assistant subscribes to a state only after reading one
 EXPIRE_S = 300
 DRIVE_OLD = timedelta(seconds=FAN_GAP_S)  # with three Drives, each log is read only every 6 minutes
 GONE_AFTER = 3  # device lists in a row without it
-RETRY_S = 1.0  # then twice as long each time, up to
-RETRY_MAX_S = 60.0
-ANSWER_S = 10.0  # for the broker to acknowledge anything
-KEEPALIVE_S = 30
 # Saying goodbye once and leaving twice fit in the second that stop_tasks leaves a task before it cancels it again.
 GOODBYE_S = 0.4
-LEAVE_S = 0.25
 
 
 # --- messages -----------------------------------------------------------------------------------------
@@ -290,6 +282,7 @@ def _groups(
         now=now,
     )
     codes = {p.code for p in problems}
+    over_bluetooth = store.bluetooth().get(device.key, {})
 
     titles = [d.title.casefold() for d in devices]
     name = f"{device.title} ({device.key})" if titles.count(device.title.casefold()) > 1 else device.title
@@ -316,16 +309,19 @@ def _groups(
     for channel in device.channels:
         if channel.reading is None and channel.number not in published:
             continue  # nothing has been plugged in here yet
-        reading = channel.reading if channel.reading and at - channel.reading.observed_at <= REPORTING else None
+        # Bluetooth changes the temperature shown, and nothing that is worked out from the cloud's readings.
+        cloud = channel.reading if channel.reading and at - channel.reading.observed_at <= REPORTING else None
+        reading = reads.freshest(cloud, over_bluetooth.get(channel.number), at)
         is_pit = pit is not None and pit.channel == channel.number
         # The pit is not waiting for anything, so it gets no target and no finish time, as in fireboard_get_cook.
         waits = Channel(channel.number, channel.label, channel.enabled, channel.reading, None) if is_pit else channel
         food = live.food_now(
             waits, of_cook.get(channel.number, ()), pit_points, None if is_pit else local.get(channel.number), now
         )
-        temperature = None if reading is None else reads.to_f(reading.value, reading.unit)
+        temperature = None if cloud is None else reads.to_f(cloud.value, cloud.unit)
         state = {
-            "temperature": _round(temperature),
+            "temperature": None if reading is None else _round(reads.to_f(reading.value, reading.unit)),
+            "source": None if reading is None else reading.source,
             "target": _round(_target(alerts, (device.key, channel.number), cook, food, temperature)),
             "rate": None if food.rate is None else _round(food.rate.f_per_hour),
             "eta_earliest": None if food.eta.earliest is None else reads.iso(food.eta.earliest),
@@ -377,23 +373,6 @@ def _drive_group(device: Device, name: str, drive: Drive | None, now: float, sil
 # --- the connection -------------------------------------------------------------------------------------
 
 
-@contextlib.asynccontextmanager
-async def _connected(client: aiomqtt.Client) -> AsyncIterator[None]:
-    """``async with client``, but an attempt that fails or is cancelled leaves no open socket behind.
-
-    The attempt is shielded, because aiomqtt cannot close a connection whose attempt was cancelled first.
-    """
-    entering = asyncio.ensure_future(client.__aenter__())
-    try:
-        await asyncio.shield(entering)
-        yield
-    finally:
-        with contextlib.suppress(Exception):
-            async with asyncio.timeout(LEAVE_S):
-                await client.__aexit__(None, None, None)
-        entering.cancel()
-
-
 async def _until_closed(client: aiomqtt.Client) -> None:
     """Raises when the connection ends. Nothing is subscribed to, so no message ever comes."""
     async for _ in client.messages:
@@ -417,7 +396,6 @@ class HomeAssistant:
         self._alerts: _Alerts = {}
         self._new_config = False
         self._compose_failed = False
-        self._tls: ssl.SSLContext | None = None
         self._trouble: str | None = None
 
     # --- what track tells. Each returns at once ---------------------------------------------------
@@ -534,46 +512,18 @@ class HomeAssistant:
     # --- delivery -------------------------------------------------------------------------------------
 
     async def _deliver_forever(self) -> None:
-        loop = asyncio.get_running_loop()
-        wait = RETRY_S
-        while True:
-            begun = loop.time()
-            try:
-                client = await self._client()
-                async with _connected(client):
-                    self._say(None)
-                    self.outbox.refill()
-                    await self._send(client)
-            except Exception as e:
-                self._say(e)
-            if loop.time() - begun > RETRY_MAX_S:
-                wait = RETRY_S
-            await asyncio.sleep(wait)
-            wait = min(2 * wait, RETRY_MAX_S)
+        async def deliver() -> None:
+            client = await self._client()
+            async with link.connected(client):
+                self._say(None)
+                self.outbox.refill()
+                await self._send(client)
+
+        await link.again(deliver, self._say, RETRY_S)
 
     async def _client(self) -> aiomqtt.Client:
-        """A new client for one connection. The password file is read each time, so it can change."""
-        url = urlsplit(self._settings.mqtt_url or "")
-        secure = url.scheme == "mqtts"
-        password = unquote(url.password) if url.password else self._settings.mqtt_password
-        if self._settings.mqtt_password_file:
-            password = await asyncio.to_thread(_read_password, self._settings.mqtt_password_file)
-        if secure and self._tls is None:
-            # The system's authorities, or those in SSL_CERT_FILE. Certificates and host names are always checked.
-            self._tls = await asyncio.to_thread(ssl.create_default_context)
-        return aiomqtt.Client(
-            url.hostname or "",
-            url.port or (8883 if secure else 1883),
-            username=unquote(url.username) if url.username else self._settings.mqtt_username,
-            password=password,
-            # Its own for each connection: a broker drops the older of two clients with one name.
-            identifier=f"fireboard-{secrets.token_hex(6)}",
-            will=aiomqtt.Will(self._status, _available(False), qos=1, retain=True),
-            keepalive=KEEPALIVE_S,
-            timeout=ANSWER_S,
-            tls_context=self._tls if secure else None,
-            logger=_wire,
-        )
+        will = aiomqtt.Will(self._status, _available(False), qos=1, retain=True)
+        return await link.broker(self._settings, will=will, answer_s=ANSWER_S)
 
     async def _send(self, client: aiomqtt.Client) -> None:
         """Send what waits, and what comes, until the connection ends."""
@@ -621,10 +571,3 @@ class HomeAssistant:
 
 def _available(yes: bool) -> str:
     return "online" if yes else "offline"
-
-
-def _read_password(name: str) -> str:
-    try:
-        return Path(name).expanduser().read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeDecodeError) as e:
-        raise aiomqtt.MqttError(f"FIREBOARD_MQTT_PASSWORD_FILE could not be read: {type(e).__name__}") from None

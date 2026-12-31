@@ -323,7 +323,8 @@ over a password.
 - Everything is sent again each minute, and expires after 5. With `track` or the broker gone, nothing old is shown.
 - When a device leaves the account, or `FIREBOARD_MQTT_TOPIC_PREFIX` or `FIREBOARD_MQTT_DISCOVERY_PREFIX` changes,
   what was left on the broker is removed.
-- It only publishes. Nothing in Home Assistant can change a target or the fan through it.
+- It takes no commands. Nothing in Home Assistant can change a target or the fan through it. `track` subscribes to
+  nothing, except to [Bluetooth](#bluetooth-experimental) readings if you turn that on.
 
 Do not also add another FireBoard cloud integration to Home Assistant: see
 [One installation for each network](#one-installation-for-each-network).
@@ -372,6 +373,60 @@ Three automations to start from:
 ```
 
 The last one also fires when you switch the device off at the end of a cook, and when `track` stops.
+
+## Bluetooth (experimental)
+
+**The code here has never run against a real FireBoard. With a Drive running, do not use it** until `F-BLE-DRIVE` in
+[HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) is checked: nobody knows yet what the fan does while something is
+connected over Bluetooth. Whether the FireBoard app can connect at the same time is not known either.
+
+A FireBoard also sends its probe readings over Bluetooth, every 5 seconds. The `ble` command runs on a Linux machine with
+a radio near the FireBoard, and publishes them to your MQTT broker. `track`, which can be anywhere, merges them, so a
+probe's temperature is seconds old, also while FireBoard's cloud or your internet connection is away. It is off by
+default, in both places.
+
+On the machine with the radio, which needs BlueZ 5.55 or newer running, but no FireBoard login:
+
+```sh
+.venv/bin/python -m pip install ".[ble]"
+FIREBOARD_MQTT_URL=mqtt://192.0.2.10 FIREBOARD_BLE_DEVICE=1a2b3c4d FIREBOARD_BLE_ADDRESS=AA:BB:CC:DD:EE:FF .venv/bin/mcp-server-fireboard ble
+```
+
+- `FIREBOARD_BLE_DEVICE` is the device's key, which `fireboard_get_status` shows. `FIREBOARD_BLE_ADDRESS` is where it is
+  on the air: `bluetoothctl --timeout 30 scan le` lists what is in range. Give both, because the messages do not say which
+  FireBoard they come from. The command never picks one by itself, not even when only one is in range.
+- `FIREBOARD_MQTT_USERNAME`, `FIREBOARD_MQTT_PASSWORD_FILE`, and `FIREBOARD_MQTT_TOPIC_PREFIX` work as they do for `track`.
+  All of these can go in `config.json`, which keeps the address out of the shell's history.
+
+Then set `FIREBOARD_BLE_MERGE=1` for `track`, beside `FIREBOARD_MQTT_URL`, and restart it.
+
+**It only reads.** The one thing it sends to the FireBoard is the request for notifications. The Drive cannot be
+controlled over Bluetooth, and asking the command for that is an error.
+
+**What is merged.** For each probe, the newer of the two readings is its temperature in `fireboard_get_status`,
+`fireboard_get_cook`, and Home Assistant, and its `source` is `cloud` or `bluetooth`. A Bluetooth reading counts for one
+minute. After that the cloud's answer stands, so a radio that goes quiet never makes a probe look current, unplugged, or
+cold. Each reading keeps its own unit. Rates, finish times, stalls, the cook, the pit's stability, problems, whether a
+device is online, and the age of the data still go by the cloud's readings only, and FireBoard is asked just as often.
+
+**What a false reading can do.** Whoever can publish to your broker can send one. It can change a probe's
+temperature in those three places for a minute, and so set off, or hold back, a Home Assistant automation that goes by that
+temperature, such as "Brisket reached its target". It cannot change a finish time, a target, or a problem that is reported.
+**No Drive decision uses a Bluetooth reading**: every check before a target is sent, and every readback, goes by what
+FireBoard's cloud says. Give the `ble` command a broker user of its own, and let only that one publish to
+`fireboard/+/bluetooth/#`. Limit the size of messages on the broker too: `track` drops one over 512 bytes, but only once it
+has arrived.
+
+The topic is `<prefix>/<device key>/bluetooth/reading`, never retained, with one probe's reading in each message, in the
+form that the FireBoard itself sends (`degreetype` 1 is Celsius and 2 is Fahrenheit):
+
+```json
+{"date":"2026-01-02 12:00:00 UTC","temp":65.8,"channel":1,"degreetype":2}
+```
+
+`track` drops anything else, a retained message, a device or channel that is not in your account, more than 200 messages in
+10 seconds, and a reading dated over a minute back or over 2 minutes ahead of its own clock. One dated less far ahead
+counts from when it arrived.
 
 ## Run it as services
 
@@ -439,6 +494,9 @@ after a change. The variables for HTTP and Access are described under [Over HTTP
 | `FIREBOARD_MQTT_PASSWORD_FILE` | `none` | File holding the broker password |
 | `FIREBOARD_MQTT_TOPIC_PREFIX` | `fireboard` | First part of every topic |
 | `FIREBOARD_MQTT_DISCOVERY_PREFIX` | `homeassistant` | Home Assistant's discovery prefix |
+| `FIREBOARD_BLE_MERGE` | `0` | `1` lets `track` take [Bluetooth](#bluetooth-experimental) readings from the broker |
+| `FIREBOARD_BLE_DEVICE` | `none` | For the `ble` command: the key of the device it reads |
+| `FIREBOARD_BLE_ADDRESS` | `none` | For the `ble` command: that device's Bluetooth address |
 | `FIREBOARD_FEEDBACK` | `off` | `on` lists `fireboard_send_feedback` |
 | `FIREBOARD_API_URL` | `https://fireboard.io` | Accepts only a loopback address, for the simulator |
 
@@ -468,6 +526,7 @@ Start with `fireboard_get_status` (or `call get_status`), which answers even whe
 | `probe_stale` or `step_too_large` | The pit probe has no fresh reading, or the pit has to get nearer first |
 | `channel_unverified` | The Drive did not show the profile's channel. Set the channel and the first target on the device |
 | 403 over HTTP | No valid Access assertion, an email or service token that is not listed, or a forwarded request without Access |
+| No probe has `bluetooth` as its source | See that `FIREBOARD_BLE_MERGE=1` is set for `track`. The logs of `track` and `ble` say what is wrong: the connection, the device's key, or a clock |
 | Home Assistant shows unavailable | See that `track` runs and `FIREBOARD_MQTT_URL` is set; its log says what the broker refused |
 
 ## Verification status
@@ -507,6 +566,8 @@ each one is checked.
 | `F-UNPLUG` | medium | simulator-only |
 | `F-SESSIONS-ALL` | medium | simulator-only |
 | `F-BLE-READING` | medium | simulator-only |
+| `F-BLE-LINK` | medium | simulator-only |
+| `F-BLE-DRIVE` | low | simulator-only |
 | `F-ALERT-OFF` | low | simulator-only |
 | `F-NOTES` | medium | simulator-only |
 

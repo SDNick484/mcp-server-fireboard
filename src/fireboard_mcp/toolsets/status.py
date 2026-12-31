@@ -12,7 +12,7 @@ from typing import Annotated, NotRequired
 from pydantic import Field
 from typing_extensions import TypedDict
 
-from .. import drive, reads
+from .. import ble, drive, reads
 from ..app import get_settings, get_source, mcp
 from ..config import Cooker
 from ..errors import FireBoardError
@@ -129,11 +129,16 @@ def _profile(cooker: Cooker) -> CookerProfile:
     }
 
 
-async def _device(device: Device, snapshot: Snapshot, freshness: reads.Freshness) -> DeviceOut:
+async def _device(device: Device, snapshot: Snapshot, freshness: reads.Freshness, call: reads.Tally) -> DeviceOut:
     now = freshness.now
     drive = await reads.drive_state(device, snapshot.fetched_at)
     pit = reads.pit_probe(device, snapshot.devices, get_settings().cookers, drive)
     newest = freshness.newest.get(device.key)
+    near = await reads.bluetooth(device.key)
+    # The newest of each probe, for showing only: the pit, the unit, and what is online go by the cloud's.
+    shown = {c.number: reads.freshest(c.reading, near.get(c.number), now) for c in device.channels}
+    if any(reading is not None and reading.source == ble.SOURCE for reading in shown.values()):
+        call.note(reads.BLUETOOTH_NOTE)
     unit = reads.device_unit(device, drive)
     out: DriveOut | None = None
     if drive is not None:
@@ -163,7 +168,7 @@ async def _device(device: Device, snapshot: Snapshot, freshness: reads.Freshness
                 "channel": c.number,
                 "label": c.label,
                 "enabled": c.enabled,
-                "reading": None if c.reading is None else reads.reading_out(c.reading, now),
+                "reading": None if (reading := shown[c.number]) is None else reads.reading_out(reading, now),
             }
             for c in device.channels
         ],
@@ -258,7 +263,7 @@ async def fireboard_get_status(
         if snapshot is not None:
             found = reads.find_devices(snapshot.devices, device)
             freshness = freshness.for_devices(d.key for d in found)
-            devices = [await _device(d, snapshot, freshness) for d in found]
+            devices = [await _device(d, snapshot, freshness, call) for d in found]
             problems += [f"FireBoard's answer: {line}." for line in snapshot.problems[:5]]
         if any(d["pit"] is None for d in devices):
             call.note(reads.PIT_HINT)
